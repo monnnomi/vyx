@@ -9,6 +9,7 @@ import {taskScopes,saveTaskAccess,openTaskToken,sealTaskToken} from '../server/x
 import {createHandler} from '../api/vyx.js';
 import {ownNftSelection} from '../server/nft-selection.js';
 import {members} from '../server/service.js';
+import {calendar} from '../server/config.js';
 import {token} from '../server/http.js';
 const pg=new PGlite();await pg.exec(await readFile(new URL('../db/schema.sql',import.meta.url),'utf8'));
 const wrap=p=>({q:async(s,v=[])=> (await p.query(s,v)).rows,tx:fn=>p.transaction(tx=>fn(wrap(tx)))}),db=wrap(pg);after(()=>pg.close());
@@ -40,7 +41,7 @@ test('official positive proofs award exactly once, debit promotions and update t
  assert.equal(Number((await db.q("SELECT spent FROM farm_pools WHERE id='promotions'"))[0].spent)-Number(before),13500);
  assert.equal(Number((await db.q('SELECT sum(amount) AS n FROM reward_ledger WHERE user_id=$1',[alice.user.id]))[0].n),13500);
  assert.equal((await ownNftSelection(db,alice.user)).confirmedVP,13500);
- assert.equal((await members(db,alice.user,'season-1')).find(u=>u.id===alice.user.id).points,13500);
+ assert.equal((await members(db,alice.user,calendar().season)).find(u=>u.id===alice.user.id).points,13500);
 });
 test('wrong author, wrong target, likes, quotes and replies cannot masquerade as each other',async()=>{
  const r=await verifyTasks(db,bob.user,{taskId:'all'},mock(bob.user,{following:false,liked:false,posts:[...timeline(alice.user.x_id),...timeline(bob.user.x_id,'111')]}));assert.equal(r.awarded,0);assert.equal(r.earned,0);assert.ok(r.tasks.every(t=>t.status==='not-verified'));

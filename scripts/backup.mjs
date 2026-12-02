@@ -1,4 +1,4 @@
-import {mkdir,chmod,readdir,rm,rename} from 'node:fs/promises';
+import {mkdir,chmod,readdir,rm,rename,access} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
 const root='/var/backups/vyx';
@@ -16,6 +16,11 @@ for(const [binary,args] of [
  if(result.status!==0)throw Error('Backup did not complete');
 }
 for(const file of ['database.dump','media.tar.gz'])await chmod(join(staging,file),0o600);
+const editorialRoot=process.env.VYX_EDITORIAL_DIR||'/var/lib/vyx/editorial';
+if(await access(join(editorialRoot,'content.sqlite')).then(()=>true,()=>false)){
+ const editorial=spawnSync(process.execPath,['scripts/editorial-backup.mjs',join(staging,'editorial')],{env:{...process.env,VYX_EDITORIAL_DIR:editorialRoot},stdio:['ignore','ignore','inherit'],timeout:300000});
+ if(editorial.status!==0)throw Error('Editorial backup did not complete');
+}
 await rename(staging,destination);
 const completed=(await readdir(root)).filter(n=>/^\d{4}-\d\d-\d\dT[\d-]+Z$/.test(n)).sort().reverse();
 for(const old of completed.slice(7))await rm(join(root,old),{recursive:true});

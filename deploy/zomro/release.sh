@@ -30,6 +30,11 @@ mv -Tf /opt/vyx/current.next /opt/vyx/current
 systemctl restart vyx
 for attempt in 1 2 3 4 5 6 7 8 9 10; do
  if curl -fsS http://127.0.0.1:4173/healthz >/dev/null &&
+    curl -fsS -o /dev/null http://127.0.0.1:4173/ &&
+    curl -fsS -o /dev/null http://127.0.0.1:4173/reviews &&
+    curl -fsS -o /dev/null http://127.0.0.1:4173/guides &&
+    curl -fsS -o /dev/null http://127.0.0.1:4173/tools &&
+    curl -fsS -o /dev/null http://127.0.0.1:4173/ai-platform.css &&
     curl -fsS -o /dev/null http://127.0.0.1:4173/api/news &&
     curl -fsS -o /dev/null http://127.0.0.1:4173/softpop.css &&
     curl -fsS -o /dev/null http://127.0.0.1:4173/softpop.js &&

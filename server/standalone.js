@@ -1,24 +1,15 @@
 import {editorialHandler} from './editorial.js';
-import {servePublicForum} from './public-forum.js';
-import {serveOwnerPage} from './owner-interface.js';
+import {serveRetiredCommunity,isAIStaticFile} from './retired-community.js';
 import http from 'node:http';
 import {readFile,stat} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {resolve,extname} from 'node:path';
 import {pipeline} from 'node:stream/promises';
 import {createHash} from 'node:crypto';
-import vyx from '../api/vyx.js';
 import auth from '../api/auth/x.js';
 import callback from '../api/auth/callback/x.js';
-import admin from '../api/admin.js';
-import presence from '../api/presence.js';
-import media from '../api/media.js';
-import farm from '../api/farm.js';
-import farmCron from '../api/farm-cron.js';
-import news from '../api/news.js';
-import newsCron from '../api/news-cron.js';
 const root=resolve(new URL('../public/',import.meta.url).pathname);
-const routes={'/api/vyx':vyx,'/api/auth/x':auth,'/api/auth/callback/x':callback,'/api/admin':admin,'/api/presence':presence,'/api/media':media,'/api/farm':farm,'/api/farm-cron':farmCron,'/api/news':news,'/api/news-cron':newsCron};
+const routes={'/api/auth/x':auth,'/api/auth/callback/x':callback};
 const types={'.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.ico':'image/x-icon','.webmanifest':'application/manifest+json','.mp3':'audio/mpeg','.wav':'audio/wav','.woff2':'font/woff2','.ttf':'font/ttf'};
 // Pages reference local styles and scripts as plain paths. When serving a page,
 // each local .css/.js reference gains ?v=<content hash>; a request carrying ?v=
@@ -50,17 +41,17 @@ export function createStandaloneServer({handlers=routes,publicDirectory=root,edi
   try{
    const url=new URL(req.url,'http://localhost'),path=url.pathname;
    if(path==='/healthz'){res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');return res.end('{"ok":true}');}
+   // Retirement precedes both APIs and static files, including encoded old URLs.
+   if(editorial&&serveRetiredCommunity(req,res))return;
    if(editorial&&await editorial(req,res))return;
-   const route=handlers[path]||(/^\/api\/(farm|news)-cron\/(00|04|08|12|16|20)$/.test(path)?handlers[path.replace(/\/\d+$/,'')]:null);
+   const route=handlers[path];
    if(route){await route(req,res);return;}
    if(path.startsWith('/api/')){res.statusCode=404;return res.end('Not found');}
    if(!['GET','HEAD'].includes(req.method)){res.statusCode=405;return res.end('Method not allowed');}
-   if(path==='/admin'||path==='/admin.html'||path==='/archive'||path==='/archive-admin'||path==='/topics'||path.startsWith('/topics/'))res.setHeader('X-Robots-Tag','noindex, nofollow');
-   if(await servePublicForum(path,req,res))return;
-   if(await serveOwnerPage(path,req,res))return;
-   const decoded=decodeURIComponent(path==='/'||path==='/archive'?'/index.html':path==='/admin'||path==='/archive-admin'?'/admin.html':path);
+   const decoded=decodeURIComponent(path==='/'?'/index.html':path==='/admin'?'/admin.html':path);
    const file=resolve(staticRoot,'.'+decoded);
    if(!file.startsWith(staticRoot+'/')||decoded.includes('\0')||decoded.split('/').some(p=>p.startsWith('.'))){res.statusCode=403;return res.end('Forbidden');}
+   if(editorial&&!isAIStaticFile(decoded))return editorial.notFound(req,res);
    const info=await stat(file);if(!info.isFile()){res.statusCode=404;return res.end('Not found');}
    if(versionedPages.has(decoded)){
     const html=Buffer.from(await versionAssetLinks(await readFile(file,'utf8'),staticRoot));

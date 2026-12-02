@@ -4,4 +4,3 @@ Disallow: /admin
 Sitemap: https://joinvyx.com/sitemap.xml
 Disallow: /editor
 Disallow: /go/
-Disallow: /archive

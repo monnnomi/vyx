@@ -3,15 +3,13 @@
 #  - a read-only GitHub deploy key for the server (registered with the gh CLI
 #    that is already signed in on this Mac),
 #  - /opt/vyx/source.git and vyx-autodeploy.timer (deploys GitHub main after tests),
-#  - vyx-token-seasons.timer (freezes closed jVYX seasons, activates funded batches),
 #  - /opt/vyx/deployed-commit = the commit this Mac just released.
 set -eu
 config=$1
 target=$2
 repo=monnnomi/vyx
 sha=$(git rev-parse HEAD)
-scp -F "$config" deploy/zomro/autodeploy.sh deploy/zomro/vyx-autodeploy.service deploy/zomro/vyx-autodeploy.timer \
- deploy/zomro/vyx-token-seasons.service deploy/zomro/vyx-token-seasons.timer "$target:/root/"
+scp -F "$config" deploy/zomro/autodeploy.sh deploy/zomro/vyx-autodeploy.service deploy/zomro/vyx-autodeploy.timer "$target:/root/"
 pub=$(ssh -F "$config" "$target" sh -s <<'REMOTE'
 set -eu
 install -d -m 700 /root/.ssh
@@ -42,11 +40,12 @@ git --git-dir=/opt/vyx/source.git fetch -q origin +refs/heads/main:refs/remotes/
 echo "$sha" > /opt/vyx/deployed-commit
 rm -f /opt/vyx/failed-commit
 install -m 755 /root/autodeploy.sh /usr/local/sbin/vyx-autodeploy
-for unit in vyx-autodeploy.service vyx-autodeploy.timer vyx-token-seasons.service vyx-token-seasons.timer; do
+for unit in vyx-autodeploy.service vyx-autodeploy.timer; do
  install -m 644 "/root/$unit" "/etc/systemd/system/$unit"; rm -f "/root/$unit"
 done
 rm -f /root/autodeploy.sh
 systemctl daemon-reload
-systemctl enable --now vyx-autodeploy.timer vyx-token-seasons.timer >/dev/null
+systemctl enable --now vyx-autodeploy.timer >/dev/null
+sh /opt/vyx/current/scripts/retire-community.sh
 echo "Automation ready: GitHub main deploys after tests; live commit $sha"
 REMOTE

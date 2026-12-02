@@ -37,11 +37,7 @@ if ! npm test >"$build.log" 2>&1; then
 fi
 grep -E '^(# |ℹ )(tests|pass|fail)' "$build.log" || true
 echo "Tests passed for $head"
-if ! { NODE_ENV=production VYX_RUNTIME=node node scripts/build-analytics.mjs &&
- node scripts/build-media.mjs &&
- node scripts/build-drop-audio.mjs &&
- node scripts/build-interface-ru.mjs &&
- tar -czf "$archive" public api server scripts locales db/manual-news.sql package.json package-lock.json analytics-settings.json vercel.json; }; then
+if ! node scripts/package-ai-release.mjs "$archive"; then
  echo "Building release assets failed for $head; the live release is unchanged."
  echo "$head" > "$state/failed-commit"
  exit 1

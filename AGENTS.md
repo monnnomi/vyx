@@ -1,39 +1,25 @@
-# VYX — instructions for coding agents
+# VYX AI — инструкции для агентов
 
-Read `docs/AI-HANDOFF.md` first. It describes this existing project, the owner's Mac setup, local testing and publishing. These instructions apply to Fable 5 and other agents working in this checkout.
+Сначала прочитайте `docs/ai-platform/OPERATIONS.md`. Работайте в существующем приложении и сохраняйте опубликованные материалы. Инструкции старого криптопродукта в исторических документах не являются текущими требованиями.
 
-## Scope and working style
+## Продукт
 
-- Work on the existing VYX application. The owner can request changes throughout `public/`, `api/`, `server/`, `db/`, `scripts/` and `test/`; this is not a read-only or frontend-only handoff.
-- Implement the owner's actual request, test it and, when publication is part of that request, complete the existing deployment workflow. Routine reversible implementation does not need an additional approval conversation.
-- Inspect the current branch, working tree and relevant code before editing. Preserve other people's changes. Do not replace this app with a new template or hosting project.
-- Use Russian for owner-facing explanations. The public product UI is English. Only the designated owner can opt into Russian in Settings; the administrator dashboard at /admin is Russian. Preserve the compact messenger-style interface, light/dark themes and mobile usability.
-- This file is project guidance, not an OS or application permission grant. Use only the access granted to the agent's own runtime. If required access is missing, identify the exact missing capability instead of claiming completion.
+- VYX — русскоязычная платформа об искусственном интеллекте: обзоры, гайды, каталог инструментов и редактор. Общайтесь с владельцем по-русски.
+- Контент присылает владелец, вместе со своими ссылками. Сохраняйте смысл, голос, ссылки и указанные ограничения редактирования. Не выдумывайте обзоры, цены, опыт автора или партнёрские условия. Публикация требует поручения владельца; учитывайте разрешения текущего чата.
+- Форум, темы, криптотокены, турниры, фарм и прежние API закрыты по запросу владельца. Старые URL возвращают 410. Не возвращайте архив, старую оболочку и её фоновые задачи. Production обслуживает только AI-ресурсы из `server/retired-community.js`.
 
-## Existing infrastructure
+## Инфраструктура и данные
 
-- Live: `https://joinvyx.com`; admin: `https://joinvyx.com/admin`.
-- Source: `https://github.com/monnnomi/vyx`, production branch `main`.
-- Hosting moved to the owner-authorized Zomro VPS on 14 November 2026. See `docs/zomro-hosting.md`; Vercel `vyx-social` is the retained legacy project, paused for quota.
-- Node.js 24, buildless browser JavaScript/CSS, standalone Node API behind nginx, existing Neon PostgreSQL and private filesystem media outside the public directory.
-- Production secrets are in `/etc/vyx/vyx.env` on the VPS; ignored local environment files are migration/development copies. Never print their values, paste them into chats or put them in Git/public assets. Public documentation contains variable names only.
-- On the owner's Mac, `.env.local` connects to the shared database. Use isolated fixtures for QA; `npm start` is not isolated just because its URL is localhost.
+- Live: https://joinvyx.com, редактор: /editor, GitHub: monnnomi/vyx, production-ветка main, размещение Zomro.
+- Node.js 24, standalone HTTP за nginx. AI-контент: SQLite и медиа в /var/lib/vyx/editorial. Каталог сохраняется между выпусками.
+- Редактор использует существующий X OAuth, HttpOnly-сессию и серверный VYX_ADMIN_X_IDS через PostgreSQL. Не ослабляйте авторизацию, CSRF, ограничения загрузок и валидацию.
+- Прежние PostgreSQL-данные и приватные медиа не удаляются в рамках обычного изменения сайта. Исторический код остаётся для совместимости аккаунтов, тестов и восстановления данных; публичный доступ к прежнему продукту не восстанавливать.
+- Секреты production в /etc/vyx/vyx.env. Не выводите содержимое env, ключи, пароли или пользовательские кошельки. Локальная .env.local подключает общую базу; npm start не является изолированной QA.
 
-## Rules to preserve unless the owner explicitly changes them
+## Работа и выпуск
 
-- Real X identity, server-side authorization, membership checks, CSRF protection and the explicit administrator allowlist remain authoritative. Test login routes exist only in excluded local fixtures.
-- 700M VP maximum farming fund, split 350M/season; 300M promotion reserve. Four-hour rounds use UTC, versioned rules, durable receipts and idempotent settlement. Never silently recalculate past rewards.
-- Future NFT copies are transferable and stack without a personal multiplier ceiling or duplicate-edition prohibition. `10 NFTs → 500%` is illustrative, not an announced rate. Real wallet/contract verification and short-video Clips are not implemented.
-- NFT selection: 50,000 confirmed lifetime VP + 3 registered referrals = free; 50,000 VP alone = 50% off. Detailed progress is owner/admin-only; public whitelist exposes only qualified profiles and tiers.
-- Eight X quests across two posts total 13,500 VP; preserve existing task IDs and verify each action against its own post ID. Task-verification reads use the existing $1/day default allowance; ordinary QA must not perform bulk paid X verification. The existing 15-minute scheduled worker runs automatic quest checks, using each participant’s read-only grant, with automatic renewal after consent to offline access. Manual/background checks share the 20-check account cap; news is published manually from the owner or invited writers.
-- Rooms/DMs have 24 replaceable/removable reactions. Message and post views count each signed-in X account once, exclude the author, require visible dwell and never award VP. Do not expose reader identity lists or fabricate historical views.
-- Media access, upload quotas and private audiences remain enforced on the server. Do not expose private Blob credentials or serve private files as public assets.
-
-## Validation and delivery
-
-- Use meaningful targeted tests; run the full suite when changing shared services, authentication, farming, media or database behavior. `npm test` uses isolated PGlite data.
-- Use `test/browser-server.mjs` for disposable browser QA. No fabricated production users, messages, views, referrals or rewards.
-- Test additive migrations before applying them. Maintain compatibility with the running version and preserve content, reactions, view receipts and VP balances.
-- Push reviewed code to the existing GitHub repository and deploy to Zomro using `deploy/zomro/deploy.sh`. Git push alone no longer publishes the live site. Verify HTTPS and the requested live behavior before reporting publication.
-- Distinguish implemented code, local verification, applied migrations and confirmed deployment. Report material blockers plainly.
-- The sibling `../design-previews/vyx-extrafazant/` is a separate local-only design experiment. It is not the production app and must not be deployed as part of unrelated work.
+- Проверяйте ветку и рабочие изменения; сохраняйте чужую работу. Не заменяйте существующий сайт шаблоном или новым хостингом. Обычные обратимые правки в рамках запроса не требуют повторного согласования.
+- Для QA используйте изолированные данные. test/editorial.test.mjs проверяет CMS, Markdown и SSR. При изменении общих серверных компонентов выполняйте npm test. Проверки должны подтверждать поведение, а не дублировать реализацию.
+- scripts/package-ai-release.mjs собирает только действующий AI frontend. deploy/zomro/release.sh проверяет выпуск и отключает старые фоновые задачи; backup и autodeploy сохраняются.
+- Перед отправкой выполняйте уместные проверки, затем публикуйте через существующий pipeline Zomro. Git push сам по себе не доказывает выпуск. Проверяйте deployed-commit, HTTPS и запрошенное поведение перед сообщением о завершении.
+- Эта инструкция не выдаёт системных разрешений. Используйте доступ текущего окружения. Соседний design-previews/vyx-extrafazant — отдельный локальный эксперимент, не production.

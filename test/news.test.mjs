@@ -83,9 +83,9 @@ test('manual review publishes supported drafts and withdrawal hides them without
  await reset();await source();await enable();await db.q('UPDATE news_settings SET auto_publish=false');await runNewsPipeline(db,provider().fetcher);const [i]=await db.q('SELECT * FROM news_items');assert.equal(i.status,'review');
  await newsAdminWrite(db,owner.user,{action:'publish',id:i.id});assert.equal((await listNews(db)).articles.length,1);await newsAdminWrite(db,owner.user,{action:'withdraw',id:i.id});assert.equal((await listNews(db)).articles.length,0);await assert.rejects(()=>listNews(db,{id:i.id}),/not available/);assert.equal((await db.q('SELECT count(*)::int AS n FROM news_audit WHERE item_id=$1',[i.id]))[0].n,2);
 });
-test('news schedule scans every fifteen minutes and preserves the six farm triggers',async()=>{
+test('AI deployment does not schedule retired news scans or farm triggers',async()=>{
  const v=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));
- assert.deepEqual(v.schedules['vyx-news-scan'],{schedule:'*/15 * * * *',timezone:'UTC',path:'/api/news-cron',requestMethod:'GET'});assert.equal(v.crons.length,6);assert.ok(v.crons.every(c=>c.path.startsWith('/api/farm-cron/')));
+ assert.deepEqual(v.schedules||{},{});assert.deepEqual(v.crons||[],[]);
 });
 test('news readers remain present under the news section without receiving rewards',async()=>{
  const {touchPresence}=await import('../api/presence.js');await touchPresence(db,member.user,token(),'news');

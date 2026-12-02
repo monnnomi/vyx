@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs one packaged VYX release on the Zomro server, runs migrations,
+# Installs one packaged VYX AI release on the Zomro server,
 # switches /opt/vyx/current and rolls back if the health checks fail.
 # Used by deploy.sh (from the Mac) and autodeploy.sh (on the server).
 # Usage: release.sh <release-id> <archive.tar.gz>
@@ -19,12 +19,6 @@ chown -R root:vyx "$new"
 chmod -R g-w "$new"
 chmod -R g+rX "$new"
 node --env-file=/etc/vyx/vyx.env scripts/check-x-config.mjs
-node --env-file=/etc/vyx/vyx.env scripts/migrate-notifications.mjs
-node --env-file=/etc/vyx/vyx.env scripts/migrate-x-task-refresh.mjs
-node --env-file=/etc/vyx/vyx.env scripts/migrate-owner-locale.mjs
-node --env-file=/etc/vyx/vyx.env scripts/migrate-manual-news.mjs
-node --env-file=/etc/vyx/vyx.env scripts/migrate-wallets.mjs
-node --env-file=/etc/vyx/vyx.env scripts/migrate-tokens.mjs
 ln -s "$new" /opt/vyx/current.next
 mv -Tf /opt/vyx/current.next /opt/vyx/current
 systemctl restart vyx
@@ -35,12 +29,13 @@ for attempt in 1 2 3 4 5 6 7 8 9 10; do
     curl -fsS -o /dev/null http://127.0.0.1:4173/guides &&
     curl -fsS -o /dev/null http://127.0.0.1:4173/tools &&
     curl -fsS -o /dev/null http://127.0.0.1:4173/ai-platform.css &&
-    curl -fsS -o /dev/null http://127.0.0.1:4173/api/news &&
-    curl -fsS -o /dev/null http://127.0.0.1:4173/softpop.css &&
-    curl -fsS -o /dev/null http://127.0.0.1:4173/softpop.js &&
-    curl -fsS -o /dev/null 'http://127.0.0.1:4173/api/vyx?action=tasks' &&
-    curl -fsS -o /dev/null 'http://127.0.0.1:4173/api/vyx?action=state'; then
-  echo 'VYX release and design assets are healthy'; exit 0
+    curl -fsS -o /dev/null http://127.0.0.1:4173/editor &&
+    curl -fsS -o /dev/null http://127.0.0.1:4173/sitemap.xml &&
+    [ "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:4173/topics)" = 410 ] &&
+    [ "$(curl -sS -o /dev/null -w '%{http_code}' 'http://127.0.0.1:4173/api/vyx?action=topics')" = 410 ]; then
+  if sh scripts/retire-community.sh; then
+   echo 'VYX AI release is healthy; community routes and workers are retired'; exit 0
+  fi
  fi
  sleep 1
 done

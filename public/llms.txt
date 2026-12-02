@@ -1,12 +1,14 @@
-# VYX Crypto Forum
+# VYX
 
-> An independent crypto forum for project research, personal blogs, member discussions, and community giveaways.
+> Русскоязычная платформа об искусственном интеллекте.
 
-## Public sources
+## Публичные материалы
 
-- [About VYX](https://joinvyx.com/about): What the forum is and how members use it.
-- [Public crypto topics](https://joinvyx.com/topics): Server-rendered directory of member topics. Individual pages contain descriptions and author updates.
-- [Sitemap](https://joinvyx.com/sitemap.xml): Canonical URLs for the forum and public topics.
-- [Community giveaways](https://joinvyx.com/#giveaways): Current giveaway announcements and rules in the interactive app.
+- [Обзоры](https://joinvyx.com/reviews)
+- [Гайды](https://joinvyx.com/guides)
+- [AI-инструменты](https://joinvyx.com/tools)
+- [О платформе](https://joinvyx.com/about)
+- [Карта сайта](https://joinvyx.com/sitemap.xml)
+- [RSS](https://joinvyx.com/feed.xml)
 
-Posts reflect the experience or views of their authors. Attribute statements to the individual author and link to the original topic.
+Автор, даты и партнёрские условия указаны в публикациях. Ссылайтесь на оригинальный материал и его автора.

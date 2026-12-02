@@ -103,15 +103,23 @@
       }
     }
   });
-  // Historical hash URLs continue to resolve to the preserved community app.
-  if (
-    location.pathname === "/" &&
-    (/^#(?:topics|profile|feed|rooms|giveaways|tournament|settings|messages)/.test(
-      location.hash,
-    ) ||
-      new URLSearchParams(location.search).has("auth") ||
-      new URLSearchParams(location.search).has("post") ||
-      new URLSearchParams(location.search).has("topic"))
-  )
-    location.replace("/archive" + location.search + location.hash);
+  // Old bookmarks stay on the AI platform; article section anchors are kept.
+  const cleanOldBookmark = () => {
+    if (location.pathname !== "/") return;
+    const url = new URL(location.href);
+    let changed = false;
+    for (const key of ["topic", "post", "room", "dm", "ref", "auth"]) {
+      if (url.searchParams.has(key)) {
+        url.searchParams.delete(key);
+        changed = true;
+      }
+    }
+    if (/^#(?:topics|profile|feed|rooms|chats|giveaways|tournament|settings|messages|tasks|quests|wallet|tokens|nft|drops|referrals|activity|notifications|news)(?:$|[/?=&])/.test(url.hash)) {
+      url.hash = "";
+      changed = true;
+    }
+    if (changed) history.replaceState(null, "", url.pathname + url.search + url.hash);
+  };
+  cleanOldBookmark();
+  window.addEventListener("hashchange", cleanOldBookmark);
 })();

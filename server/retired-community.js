@@ -4,7 +4,7 @@ import {appURL} from './http.js';
 // Only AI-platform assets and domain verification files are publicly served.
 // Historical sources remain in Git; production never serves their application.
 export const aiStaticFiles = [
- '/ai-platform.css','/ai-platform.js','/editorial-admin.js','/ai-mark.svg',
+ '/ai-platform.css','/ai-platform.js','/ai-analytics.js','/editorial-admin.js','/ai-mark.svg',
  '/app.webmanifest','/robots.txt',
  '/google10a07c11a19a5a40.html','/yandex_44468441bed00f29.html',
  '/17415545ffe260c30b282a90e31a45c5.txt',

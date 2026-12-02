@@ -166,7 +166,7 @@ export function createEditorialHandler({
       return false;
     res.setHeader(
       "Content-Security-Policy",
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data:; connect-src 'self'; media-src 'self' https:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+      (path === "/editor" || path === "/api/editorial" ? "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data:; connect-src 'self'; media-src 'self' https:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" : "default-src 'self'; script-src 'self' https://www.googletagmanager.com https://mc.yandex.ru; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data:; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://mc.yandex.ru https://mc.yandex.com https://mc.webvisor.org; media-src 'self' https:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"),
     );
     try {
       if (path === "/api/editorial") {
@@ -319,6 +319,7 @@ export function createEditorialHandler({
           path,
           origin,
           settings,
+          analytics: path !== "/editor",
           ...options,
         });
       if (path.startsWith("/go/")) {
@@ -363,9 +364,7 @@ export function createEditorialHandler({
       if (path === "/sitemap.xml") {
         const urls = [
           "/",
-          "/reviews",
-          "/guides",
-          "/tools",
+          ...[["/reviews","review"],["/guides","guide"],["/tools","tool"]].filter(([,kind])=>records.some(r=>r.kind===kind)).map(([path])=>path),
           "/about",
           ...records
             .filter(
@@ -383,7 +382,10 @@ export function createEditorialHandler({
           "application/xml",
           '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
             urls
-              .map((p) => `<url><loc>${esc(origin + p)}</loc></url>`)
+              .map((p) => {
+                const record=records.find(r=>["guide","review","tool","category"].includes(r.kind)&&recordPath(r)===p);
+                return `<url><loc>${esc(origin + p)}</loc>${record?.updatedAt ? `<lastmod>${esc(record.updatedAt)}</lastmod>` : ""}</url>`;
+              })
               .join("") +
             "</urlset>",
         );
@@ -429,7 +431,7 @@ export function createEditorialHandler({
           "Конфиденциальность",
           "Для чтения материалов регистрация не требуется. Избранное и тема оформления сохраняются в вашем браузере.",
           "Какие данные обрабатываются",
-          "При переходах по партнёрским ссылкам сохраняются агрегированные счётчики по дате и материалу. Адреса посетителей в эти счётчики не записываются. Для защиты от частых запросов временно используются хеши адресов в памяти сервера. Авторизация редактора использует X и защищённую cookie-сессию. Серверные журналы могут содержать технические сведения о запросах. Новая публичная платформа не подключает рекламные трекеры. Удалить локальные настройки можно через очистку данных сайта в браузере.",
+          "При переходах по партнёрским ссылкам сохраняются агрегированные счётчики по дате и материалу. Адреса посетителей в эти счётчики не записываются. Для защиты от частых запросов временно используются хеши адресов в памяти сервера. Авторизация редактора использует X и защищённую cookie-сессию. Серверные журналы могут содержать технические сведения о запросах. С вашего согласия Google Analytics и Яндекс Метрика учитывают посещения и действия на публичных страницах. Мы не передаём им тексты поисковых запросов на сайте, параметры URL и данные входа. Рекламная персонализация, запись сессий и автоматический сбор содержимого форм отключены. Выбор можно изменить кнопкой «Настройки аналитики» внизу страницы. До согласия счётчики не загружаются; после отказа новые события не отправляются. Удалить локальные настройки можно через очистку данных сайта в браузере.",
         ],
         "/terms": [
           "Условия использования",
@@ -448,6 +450,7 @@ export function createEditorialHandler({
           page(
             title + " | VYX",
             `<article class="legal"><h1>${title}</h1><p>${intro}</p><h2>${heading}</h2><p>${text}</p></article>`,
+            {description:intro},
           ),
         );
         return true;
@@ -490,9 +493,10 @@ export function createEditorialHandler({
           fail(404, "Материал не найден.");
         }
         if (kind === "category") {
+          const categorySummary = record.data.summary || `Гайды, обзоры и AI-инструменты по теме «${record.data.title}». Практические материалы и сценарии применения на VYX.`;
           const result = listing(records, {
             title: record.data.title,
-            summary: record.data.summary,
+            summary: categorySummary,
             category: record.id,
           });
           if (!result.count) fail(404, "В категории пока нет публикаций.");
@@ -502,10 +506,11 @@ export function createEditorialHandler({
             200,
             "text/html",
             page(
-              (record.data.seoTitle || record.data.title) + " | VYX",
+              (record.data.seoTitle || `${record.data.title}: гайды и AI-инструменты`) + " | VYX",
               result.body,
               {
-                description: record.data.seoDescription || record.data.summary,
+                description: record.data.seoDescription || categorySummary,
+                schema: {"@type":"CollectionPage",name:record.data.title,description:categorySummary,url:origin+path},
               },
             ),
           );
@@ -521,10 +526,10 @@ export function createEditorialHandler({
           datePublished: record.publishedAt,
           dateModified: record.updatedAt,
           author: {
-            "@type": "Person",
+            "@type": /^(VYX|Редакция VYX)$/i.test(record.data.author || "Редакция VYX") ? "Organization" : "Person",
             name: record.data.author || "Редакция VYX",
           },
-          publisher: { "@type": "Organization", name: "VYX" },
+          publisher: { "@type": "Organization", name: "VYX", url: origin },
         };
         if (record.data.cover)
           schema.image = record.data.cover.startsWith("/")
@@ -554,13 +559,13 @@ export function createEditorialHandler({
         titles = {
           "/reviews": [
             "Обзоры нейросетей",
-            "Возможности, ограничения и сценарии применения AI-сервисов.",
+            "Обзоры нейросетей и AI-сервисов: возможности, ограничения, тарифы и сценарии применения. Разбираемся, какой инструмент подходит под вашу задачу.",
           ],
           "/guides": [
-            "Практические гайды",
-            "Пошаговые инструкции для работы с искусственным интеллектом.",
+            "Гайды по нейросетям",
+            "Пошаговые гайды по ChatGPT, Codex и другим нейросетям: настройка, примеры запросов и применение AI-инструментов в реальных задачах.",
           ],
-          "/tools": ["AI-инструменты", "Подберите нейросеть под свою задачу."],
+          "/tools": ["Каталог AI-инструментов", "Каталог нейросетей и AI-инструментов для текста, изображений, видео, программирования и автоматизации. Подберите сервис под свою задачу."],
           "/search": [
             "Поиск по VYX",
             "Найдите обзоры, гайды и AI-инструменты.",
@@ -589,7 +594,10 @@ export function createEditorialHandler({
         "text/html",
         page(title + " | VYX", result.body, {
           path: canonical,
+          description: summary,
+          schema: {"@type":"CollectionPage",name:title,description:summary,url:origin+canonical},
           noindex:
+            !result.count ||
             path === "/search" ||
             !!url.searchParams.get("q") ||
             !!url.searchParams.get("category") ||

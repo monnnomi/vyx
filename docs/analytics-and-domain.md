@@ -1,3 +1,22 @@
+# VYX AI — аналитика и поиск
+
+Актуальная интеграция AI-платформы с 2 декабря 2026 года. Исторический план переноса SocialFi ниже не описывает текущий выпуск.
+
+- Production: https://joinvyx.com, размещение Zomro. Существующие GA4 G-H4RVWMN67F (property 562276552, stream 16267886800) и Яндекс Метрика 114067415 сохранены.
+- `server/editorial-analytics.js` читает публичные IDs из analytics-settings.json, с возможными GA4_MEASUREMENT_ID / YANDEX_METRIKA_ID overrides. Только NODE_ENV=production включает интеграцию.
+- SSR подключает `public/ai-analytics.js` на публичных страницах; редактор, API и страницы ошибок не подключают счётчики. Production allowlist включает новый файл.
+- До выбора посетителя SDK не загружаются. Используется прежний ключ vyx-analytics-consent-v1. Внизу страницы есть «Настройки аналитики»; отказ останавливает новые события.
+- GA4 enhanced measurement выключен в кабинете. Приложение отправляет один ручной page_view. Для Метрики используются defer и ручной hit. Webvisor, clickmap, автоматические ссылки/формы и рекламная персонализация не включаются.
+- В URL убираются параметры и hash, из referrer сохраняется только origin. Тексты внутреннего поиска не передаются. Число найденных материалов передаётся как result_count.
+- События: article_read (30 видимых секунд и половина статьи достигнута), article_save, share_click, code_copy_click, content_search, affiliate_click, rss_open, tool_visit. tool_visit содержит только destination hostname.
+- В Метрике созданы цели с точным идентификатором article_read, content_search, affiliate_click. До появления настоящих партнёрских ссылок переходы по ним нельзя проверить на production.
+- В GA4 создана связь существующего VYX Web с подтверждённым Search Console ресурсом https://joinvyx.com/.
+- SEO: уникальные описания разделов, fallback SEO для категорий, JSON-LD Article/CollectionPage/WebPage и BreadcrumbList, canonical. Пустые каталоги и поиск noindex; sitemap включает только разделы с публикациями и lastmod материалов. Старый форум остаётся HTTP 410.
+
+После каждого выпуска проверяйте фактические события в текущих отчётах сервисов. Исторический трафик и успешная загрузка SDK сами по себе не доказывают приём событий новой версии. Связь Search Console и отправка sitemap не гарантируют индексацию или место в выдаче.
+
+## Историческая конфигурация до AI-платформы
+
 # VYX analytics and custom domain
 
 All three integrations belong to the existing VYX project. Keep these counters when moving to a custom domain; do not create replacement counters.

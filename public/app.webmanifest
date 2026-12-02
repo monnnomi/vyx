@@ -2,35 +2,29 @@
   "id": "/",
   "name": "VYX",
   "short_name": "VYX",
-  "description": "Chats, people and conversations.",
-  "lang": "en",
-  "start_url": "/#rooms",
+  "description": "Обзоры нейросетей, практические гайды и AI-инструменты.",
+  "lang": "ru",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f7f5f0",
-  "theme_color": "#f7f5f0",
+  "background_color": "#0a0a0f",
+  "theme_color": "#0a0a0f",
   "icons": [
     {
-      "src": "/assets/vyx-icon-192-v1.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/assets/vyx-icon-512-v1.png",
-      "sizes": "512x512",
-      "type": "image/png",
+      "src": "/ai-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ],
   "shortcuts": [
     {
-      "name": "Chats",
-      "url": "/#rooms"
+      "name": "Обзоры",
+      "url": "/reviews"
     },
     {
-      "name": "Feed",
-      "url": "/#feed"
+      "name": "Гайды",
+      "url": "/guides"
     }
   ]
 }

@@ -1,3 +1,4 @@
+import {editorialHandler} from './editorial.js';
 import {servePublicForum} from './public-forum.js';
 import {serveOwnerPage} from './owner-interface.js';
 import http from 'node:http';
@@ -42,21 +43,22 @@ const versionedTypes=new Set(['.css','.js','.woff2','.png','.webp','.svg','.jpg'
 const versionedPages=new Set(['/index.html','/admin.html']);
 const config=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));
 const security=config.headers.find(h=>h.source==='/(.*)').headers;
-export function createStandaloneServer({handlers=routes,publicDirectory=root}={}){
+export function createStandaloneServer({handlers=routes,publicDirectory=root,editorial=publicDirectory===root?editorialHandler:null}={}){
  const staticRoot=resolve(publicDirectory);
  const server=http.createServer(async(req,res)=>{
   for(const h of security)res.setHeader(h.key,h.value);
   try{
    const url=new URL(req.url,'http://localhost'),path=url.pathname;
    if(path==='/healthz'){res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');return res.end('{"ok":true}');}
+   if(editorial&&await editorial(req,res))return;
    const route=handlers[path]||(/^\/api\/(farm|news)-cron\/(00|04|08|12|16|20)$/.test(path)?handlers[path.replace(/\/\d+$/,'')]:null);
    if(route){await route(req,res);return;}
    if(path.startsWith('/api/')){res.statusCode=404;return res.end('Not found');}
    if(!['GET','HEAD'].includes(req.method)){res.statusCode=405;return res.end('Method not allowed');}
-   if(path==='/admin'||path==='/admin.html')res.setHeader('X-Robots-Tag','noindex, nofollow');
+   if(path==='/admin'||path==='/admin.html'||path==='/archive'||path==='/archive-admin'||path==='/topics'||path.startsWith('/topics/'))res.setHeader('X-Robots-Tag','noindex, nofollow');
    if(await servePublicForum(path,req,res))return;
    if(await serveOwnerPage(path,req,res))return;
-   const decoded=decodeURIComponent(path==='/'?'/index.html':path==='/admin'?'/admin.html':path);
+   const decoded=decodeURIComponent(path==='/'||path==='/archive'?'/index.html':path==='/admin'||path==='/archive-admin'?'/admin.html':path);
    const file=resolve(staticRoot,'.'+decoded);
    if(!file.startsWith(staticRoot+'/')||decoded.includes('\0')||decoded.split('/').some(p=>p.startsWith('.'))){res.statusCode=403;return res.end('Forbidden');}
    const info=await stat(file);if(!info.isFile()){res.statusCode=404;return res.end('Not found');}
@@ -76,6 +78,7 @@ export function createStandaloneServer({handlers=routes,publicDirectory=root}={}
    if(req.method==='HEAD')return res.end();await pipeline(createReadStream(file),res);
   }catch(error){
    if(res.headersSent){res.destroy();return;}
+   if(error.code==='ENOENT'&&editorial?.notFound)return editorial.notFound(req,res);
    res.statusCode=error.code==='ENOENT'?404:error instanceof URIError?400:500;
    res.setHeader('Content-Type','text/plain');res.end(res.statusCode===404?'Not found':'Request failed');
   }

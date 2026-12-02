@@ -1,0 +1,653 @@
+import {
+  createEditorialStore,
+  sections,
+  safeURL,
+  validateRecord,
+} from "./editorial-store.js";
+import { esc, markdown } from "./editorial-markdown.js";
+import {
+  shell,
+  home,
+  listing,
+  article,
+  recordPath,
+  partnerCard,
+} from "./editorial-pages.js";
+import { withDB } from "./db.js";
+import {
+  session,
+  sameOrigin,
+  fail,
+  json,
+  handleError,
+  appURL,
+} from "./http.js";
+import { requireAdmin } from "./admin.js";
+import { mkdir, writeFile, readFile, stat } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { pipeline } from "node:stream/promises";
+import { join } from "node:path";
+import { randomUUID, createHash, randomBytes } from "node:crypto";
+import { validMediaBytes } from "./media.js";
+
+let instance;
+export function editorialHandler(req, res) {
+  instance ??= createEditorialHandler({
+    directory:
+      process.env.VYX_EDITORIAL_DIR ||
+      (process.env.NODE_ENV === "production"
+        ? "/var/lib/vyx/editorial"
+        : ".data/editorial"),
+  });
+  return instance(req, res);
+}
+editorialHandler.notFound = (req, res) => instance.notFound(req, res);
+const routeKinds = {
+  reviews: "review",
+  guides: "guide",
+  tools: "tool",
+  categories: "category",
+};
+const statuses = {
+  draft: "Черновик",
+  review: "На проверке",
+  scheduled: "Запланировано",
+  published: "Опубликовано",
+  archived: "Архив",
+};
+export function createEditorialHandler({
+  directory,
+  authenticate = async (req) =>
+    withDB(async (db) => {
+      const user = await session(db, req);
+      requireAdmin(user);
+      return user;
+    }),
+  store = createEditorialStore(directory),
+} = {}) {
+  const salt = randomBytes(32).toString("hex"),
+    buckets = new Map();
+  function throttle(req, key, max, seconds = 60) {
+    const fingerprint = createHash("sha256")
+      .update(
+        salt +
+          String(
+            req.headers["x-forwarded-for"] ||
+              req.socket?.remoteAddress ||
+              "unknown",
+          )
+            .split(",")[0]
+            .trim(),
+      )
+      .digest("hex");
+    const id = key + fingerprint,
+      now = Date.now(),
+      old = buckets.get(id),
+      next =
+        old && old.until > now
+          ? { ...old, n: old.n + 1 }
+          : { n: 1, until: now + seconds * 1000 };
+    if (buckets.size > 5000)
+      for (const [k, v] of buckets) if (v.until < now) buckets.delete(k);
+    if (buckets.size > 10000) fail(429, "Попробуйте позднее.");
+    buckets.set(id, next);
+    if (next.n > max) fail(429, "Слишком много запросов. Попробуйте позже.");
+  }
+  async function input(req) {
+    if (
+      !String(req.headers["content-type"] || "").startsWith("application/json")
+    )
+      fail(415, "Отправьте JSON.");
+    let raw = "";
+    for await (const chunk of req) {
+      raw += chunk;
+      if (Buffer.byteLength(raw) > 160000)
+        fail(413, "Материал слишком большой.");
+    }
+    try {
+      return JSON.parse(raw);
+    } catch {
+      fail(400, "Некорректный JSON.");
+    }
+  }
+  function respond(
+    req,
+    res,
+    status,
+    type,
+    body,
+    cache = "public,max-age=0,must-revalidate",
+  ) {
+    const bytes = Buffer.from(body);
+    res.statusCode = status;
+    res.setHeader("Content-Type", type + "; charset=utf-8");
+    res.setHeader("Cache-Control", cache);
+    const etag = '"' + createHash("sha256").update(bytes).digest("hex") + '"';
+    res.setHeader("ETag", etag);
+    if (status === 200 && req.headers["if-none-match"] === etag) {
+      res.statusCode = 304;
+      res.end();
+      return;
+    }
+    res.end(req.method === "HEAD" ? undefined : bytes);
+  }
+  const move = (res, path, status = 301) => {
+    res.statusCode = status;
+    res.setHeader("Location", path);
+    res.setHeader("Cache-Control", "no-store");
+    res.end();
+  };
+  async function handler(req, res) {
+    const url = new URL(req.url, "http://localhost"),
+      path = url.pathname;
+    if (
+      ![
+        "/",
+        "/index.html",
+        "/reviews",
+        "/guides",
+        "/tools",
+        "/search",
+        "/about",
+        "/privacy",
+        "/terms",
+        "/disclosure",
+        "/feed.xml",
+        "/sitemap.xml",
+        "/editor",
+        "/admin",
+        "/api/editorial",
+        "/llms.txt",
+      ].includes(path) &&
+      !/^\/(reviews|guides|tools|categories)\/[^/]+$/.test(path) &&
+      !path.startsWith("/go/") &&
+      !path.startsWith("/editorial-media/")
+    )
+      return false;
+    res.setHeader(
+      "Content-Security-Policy",
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data:; connect-src 'self'; media-src 'self' https:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    );
+    try {
+      if (path === "/api/editorial") {
+        const user = await authenticate(req);
+        throttle(req, "editor:" + user.id, 180);
+        if (req.method === "GET") {
+          json(res, 200, {
+            records: store.all(),
+            stats: store.stats(),
+            user: { name: user.name },
+            statuses,
+          });
+          return true;
+        }
+        if (req.method !== "POST") fail(405, "Метод не поддерживается.");
+        sameOrigin(req);
+        if (url.searchParams.get("action") === "upload") {
+          const mime = req.headers["content-type"],
+            types = {
+              "image/png": "png",
+              "image/jpeg": "jpg",
+              "image/webp": "webp",
+              "image/avif": "avif",
+              "image/gif": "gif",
+              "video/mp4": "mp4",
+              "video/webm": "webm",
+            };
+          if (!types[mime])
+            fail(415, "Загрузите JPG, PNG, WebP, GIF, AVIF, MP4 или WebM.");
+          let size = 0;
+          const chunks = [];
+          for await (const chunk of req) {
+            size += chunk.length;
+            if (size > (mime.startsWith("image/") ? 10 : 50) * 1024 * 1024)
+              fail(413, "Изображение до 10 МБ, видео до 50 МБ.");
+            chunks.push(chunk);
+          }
+          const bytes = Buffer.concat(chunks);
+          if (!validMediaBytes(bytes, mime))
+            fail(415, "Содержимое файла не соответствует формату.");
+          const folder = join(store.root, "media");
+          await mkdir(folder, { recursive: true, mode: 0o700 });
+          const name = randomUUID() + "." + types[mime];
+          await writeFile(join(folder, name), bytes, {
+            flag: "wx",
+            mode: 0o600,
+          });
+          json(res, 200, { url: "/editorial-media/" + name });
+          return true;
+        }
+        const value = await input(req);
+        if (value.action === "preview") {
+          const records = store.all(),
+            rendered = markdown(String(value.body || ""), {
+              partner: (slug) => {
+                const p = records.find(
+                  (r) => r.kind === "partner" && r.slug === slug,
+                );
+                return p ? partnerCard(p, "") : "";
+              },
+            });
+          if (value.record) {
+            const preview = validateRecord({
+              ...value.record,
+              status: "draft",
+            });
+            const record = {
+              ...preview,
+              id: value.record.id || "preview",
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+              publishedAt: preview.publishedAt || new Date().toISOString(),
+            };
+            json(res, 200, {
+              html: article(record, records),
+              toc: rendered.toc,
+            });
+          } else json(res, 200, rendered);
+          return true;
+        }
+        if (value.action !== "save") fail(400, "Неизвестное действие.");
+        const d = value.record?.data || {};
+        for (const [field, kinds] of [
+          ["categories", ["category"]],
+          ["tags", ["tag"]],
+          ["partners", ["partner"]],
+          ["tools", ["tool"]],
+          ["related", ["review", "guide", "tool"]],
+          ["translations", ["review", "guide", "tool"]],
+        ]) {
+          if (
+            d[field] !== undefined &&
+            (!Array.isArray(d[field]) ||
+              d[field].some((id) => !kinds.includes(store.get(id)?.kind)))
+          )
+            fail(400, "Проверьте связанные записи.");
+        }
+        const record = store.save(value.record || {});
+        json(res, 200, { record });
+        return true;
+      }
+      if (!["GET", "HEAD"].includes(req.method))
+        fail(405, "Метод не поддерживается.");
+      if (path.startsWith("/editorial-media/")) {
+        const name = path.slice("/editorial-media/".length);
+        if (!/^[a-f0-9-]{36}\.(png|jpg|webp|gif|avif|mp4|webm)$/.test(name))
+          fail(404, "Файл не найден.");
+        const file = join(store.root, "media", name),
+          info = await stat(file).catch(() => null);
+        if (!info) fail(404, "Файл не найден.");
+        const extension = name.split(".").pop(),
+          type = {
+            png: "image/png",
+            jpg: "image/jpeg",
+            webp: "image/webp",
+            gif: "image/gif",
+            avif: "image/avif",
+            mp4: "video/mp4",
+            webm: "video/webm",
+          }[extension];
+        res.setHeader("Content-Type", type);
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.setHeader("Cache-Control", "public,max-age=86400");
+        res.setHeader("Accept-Ranges", "bytes");
+        let start = 0,
+          end = info.size - 1;
+        if (req.headers.range) {
+          const match = req.headers.range.match(/^bytes=(\d+)-(\d*)$/);
+          if (!match) fail(416, "Некорректный диапазон.");
+          start = Number(match[1]);
+          end = match[2] ? Math.min(Number(match[2]), end) : end;
+          if (!Number.isSafeInteger(start) || start > end || start >= info.size)
+            fail(416, "Некорректный диапазон.");
+          res.statusCode = 206;
+          res.setHeader("Content-Range", `bytes ${start}-${end}/${info.size}`);
+        }
+        res.setHeader("Content-Length", end - start + 1);
+        if (req.method === "HEAD") res.end();
+        else await pipeline(createReadStream(file, { start, end }), res);
+        return true;
+      }
+      const records = store.publicRecords(),
+        settings = records.find((r) => r.kind === "settings")?.data || {};
+      const origin = appURL();
+      const page = (title, body, options = {}) =>
+        shell({
+          title,
+          body,
+          description: settings.summary,
+          path,
+          origin,
+          settings,
+          ...options,
+        });
+      if (path.startsWith("/go/")) {
+        const partner = records.find(
+          (r) =>
+            r.id === path.slice(4) && r.kind === "partner" && r.data.active,
+        );
+        if (!partner) fail(404, "Предложение не найдено.");
+        const destination = safeURL(
+          partner.data.referralURL || partner.data.officialURL,
+          { local: false },
+        );
+        if (!destination) fail(404, "Ссылка не указана.");
+        const source = records.find(
+          (r) =>
+            r.id === url.searchParams.get("source") &&
+            r.data.partners.includes(partner.id),
+        );
+        throttle(req, "click:" + partner.id, 5, 60);
+        if (req.method === "GET") store.track(partner.id, source?.id || "");
+        res.setHeader("X-Robots-Tag", "noindex,nofollow");
+        move(res, destination, 302);
+        return true;
+      }
+      if (path === "/admin") {
+        move(res, "/editor", 302);
+        return true;
+      }
+      if (path === "/editor") {
+        const body =
+          '<div class="editor-shell"><header class="editor-toolbar"><div><p class="eyebrow">VYX / Редакция</p><h1>Управление контентом</h1></div><a class="text-link" href="/">Открыть сайт</a></header><div id="editor-root"><p role="status">Проверяем права редактора…</p></div></div><script defer src="/editorial-admin.js"></script>';
+        respond(
+          req,
+          res,
+          200,
+          "text/html",
+          page("Редакция VYX", body, { noindex: true }),
+          "private,no-store",
+        );
+        return true;
+      }
+      if (path === "/sitemap.xml") {
+        const urls = [
+          "/",
+          "/reviews",
+          "/guides",
+          "/tools",
+          "/about",
+          ...records
+            .filter(
+              (r) =>
+                ["review", "guide", "tool"].includes(r.kind) ||
+                (r.kind === "category" &&
+                  records.some((a) => a.data.categories.includes(r.id))),
+            )
+            .map(recordPath),
+        ];
+        respond(
+          req,
+          res,
+          200,
+          "application/xml",
+          '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+            urls
+              .map((p) => `<url><loc>${esc(origin + p)}</loc></url>`)
+              .join("") +
+            "</urlset>",
+        );
+        return true;
+      }
+      if (path === "/llms.txt") {
+        respond(
+          req,
+          res,
+          200,
+          "text/plain",
+          `# VYX\n\n> Русскоязычная платформа об искусственном интеллекте.\n\n- [Обзоры](${origin}/reviews)\n- [Гайды](${origin}/guides)\n- [Инструменты](${origin}/tools)\n- [Карта сайта](${origin}/sitemap.xml)\n\nАвтор, даты и партнёрские условия указаны в публикациях. Демо-материалы помечены.\n`,
+        );
+        return true;
+      }
+      if (path === "/feed.xml") {
+        const articles = records
+          .filter((r) => ["guide", "review"].includes(r.kind))
+          .slice(0, 30);
+        respond(
+          req,
+          res,
+          200,
+          "application/rss+xml",
+          `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>VYX</title><link>${esc(origin)}</link><description>${esc(settings.summary)}</description><language>ru</language>${articles.map((r) => `<item><title>${esc(r.data.title)}</title><link>${esc(origin + recordPath(r))}</link><guid>${esc(origin + recordPath(r))}</guid><description>${esc(r.data.summary)}</description><pubDate>${new Date(r.publishedAt).toUTCString()}</pubDate></item>`).join("")}</channel></rss>`,
+        );
+        return true;
+      }
+      const legal = {
+        "/about": [
+          "О VYX",
+          "VYX — независимая платформа об искусственном интеллекте. Мы объединяем обзоры инструментов и практические инструкции. Материалы проходят редакторскую проверку.",
+          "Discover. Learn. Build.",
+          "Мы публикуем сведения об авторе и дате обновления, обозначаем демонстрационные материалы и раскрываем партнёрские ссылки.",
+        ],
+        "/disclosure": [
+          "Партнёрские ссылки",
+          "Некоторые публикации содержат партнёрские ссылки. Если вы переходите по ним или оплачиваете сервис, VYX может получить вознаграждение от поставщика.",
+          "Прозрачность предложений",
+          "Промокоды, бонусы и ограничения описаны в соответствующем блоке. Проверяйте условия на сайте поставщика перед покупкой. Ссылка не означает гарантию результата.",
+        ],
+        "/privacy": [
+          "Конфиденциальность",
+          "Для чтения материалов регистрация не требуется. Избранное и тема оформления сохраняются в вашем браузере.",
+          "Какие данные обрабатываются",
+          "При переходах по партнёрским ссылкам сохраняются агрегированные счётчики по дате и материалу. Адреса посетителей в эти счётчики не записываются. Для защиты от частых запросов временно используются хеши адресов в памяти сервера. Авторизация редактора использует X и защищённую cookie-сессию. Серверные журналы могут содержать технические сведения о запросах. Новая публичная платформа не подключает рекламные трекеры. Удалить локальные настройки можно через очистку данных сайта в браузере.",
+        ],
+        "/terms": [
+          "Условия использования",
+          "VYX предоставляет информационные материалы об искусственном интеллекте. Возможности и условия сторонних сервисов могут меняться.",
+          "Использование материалов",
+          "Проверяйте важные результаты работы моделей и условия поставщиков. Соблюдайте права авторов и правила сторонних сервисов. Публикации не предоставляют лицензию на чужие программные продукты. Для обращений используйте контакт редакции, если он указан внизу страницы.",
+        ],
+      };
+      if (legal[path]) {
+        const [title, intro, heading, text] = legal[path];
+        respond(
+          req,
+          res,
+          200,
+          "text/html",
+          page(
+            title + " | VYX",
+            `<article class="legal"><h1>${title}</h1><p>${intro}</p><h2>${heading}</h2><p>${text}</p></article>`,
+          ),
+        );
+        return true;
+      }
+      if (path === "/" || path === "/index.html") {
+        respond(
+          req,
+          res,
+          200,
+          "text/html",
+          page(
+            "VYX — нейросети, обзоры и практические гайды",
+            home(records, settings),
+            {
+              path: "/",
+              schema: {
+                "@type": "WebSite",
+                name: "VYX",
+                url: origin,
+                inLanguage: "ru",
+                description: settings.summary,
+              },
+            },
+          ),
+        );
+        return true;
+      }
+      const match = path.match(
+        /^\/(reviews|guides|tools|categories)\/([^/]+)$/,
+      );
+      if (match) {
+        const kind = routeKinds[match[1]],
+          record = records.find((r) => r.kind === kind && r.slug === match[2]);
+        if (!record) {
+          const target = store.get(store.redirect(path));
+          if (store.visible(target)) {
+            move(res, recordPath(target));
+            return true;
+          }
+          fail(404, "Материал не найден.");
+        }
+        if (kind === "category") {
+          const result = listing(records, {
+            title: record.data.title,
+            summary: record.data.summary,
+            category: record.id,
+          });
+          if (!result.count) fail(404, "В категории пока нет публикаций.");
+          respond(
+            req,
+            res,
+            200,
+            "text/html",
+            page(
+              (record.data.seoTitle || record.data.title) + " | VYX",
+              result.body,
+              {
+                description: record.data.seoDescription || record.data.summary,
+              },
+            ),
+          );
+          return true;
+        }
+        const schema = {
+          "@type": kind === "tool" ? "SoftwareApplication" : "Article",
+          name: record.data.title,
+          headline: record.data.title,
+          description: record.data.summary,
+          url: origin + path,
+          inLanguage: "ru",
+          datePublished: record.publishedAt,
+          dateModified: record.updatedAt,
+          author: {
+            "@type": "Person",
+            name: record.data.author || "Редакция VYX",
+          },
+          publisher: { "@type": "Organization", name: "VYX" },
+        };
+        if (record.data.cover)
+          schema.image = record.data.cover.startsWith("/")
+            ? origin + record.data.cover
+            : record.data.cover;
+        if (kind === "tool") {
+          schema.applicationCategory = record.data.toolType || "AI";
+          delete schema.headline;
+        }
+        respond(
+          req,
+          res,
+          200,
+          "text/html",
+          page(
+            (record.data.seoTitle || record.data.title) + " | VYX",
+            article(record, records),
+            {
+              description: record.data.seoDescription || record.data.summary,
+              schema,
+            },
+          ),
+        );
+        return true;
+      }
+      const kind = routeKinds[path.slice(1)],
+        titles = {
+          "/reviews": [
+            "Обзоры нейросетей",
+            "Возможности, ограничения и сценарии применения AI-сервисов.",
+          ],
+          "/guides": [
+            "Практические гайды",
+            "Пошаговые инструкции для работы с искусственным интеллектом.",
+          ],
+          "/tools": ["AI-инструменты", "Подберите нейросеть под свою задачу."],
+          "/search": [
+            "Поиск по VYX",
+            "Найдите обзоры, гайды и AI-инструменты.",
+          ],
+        };
+      const [title, summary] = titles[path];
+      const number = Number(url.searchParams.get("page") || 1);
+      if (!Number.isSafeInteger(number) || number < 1 || number > 10000)
+        fail(400, "Некорректный номер страницы.");
+      const result = listing(records, {
+        kind,
+        title,
+        summary,
+        query: (url.searchParams.get("q") || "").slice(0, 120),
+        category: url.searchParams.get("category") || "",
+        tag: url.searchParams.get("tag") || "",
+        sort: url.searchParams.get("sort") || "new",
+        page: number,
+      });
+      if (number > result.total) fail(404, "Страница не найдена.");
+      const canonical = number > 1 ? path + "?page=" + number : path;
+      respond(
+        req,
+        res,
+        200,
+        "text/html",
+        page(title + " | VYX", result.body, {
+          path: canonical,
+          noindex:
+            path === "/search" ||
+            !!url.searchParams.get("q") ||
+            !!url.searchParams.get("category") ||
+            !!url.searchParams.get("tag"),
+          active: path,
+        }),
+      );
+      return true;
+    } catch (error) {
+      if (res.headersSent) {
+        res.destroy();
+        return true;
+      }
+      if (path === "/api/editorial") {
+        handleError(res, error);
+        return true;
+      }
+      const status = error.status || 500;
+      res.setHeader("Cache-Control", "no-store");
+      if (status >= 500)
+        console.error("Editorial request failed", error.code || error.name);
+      respond(
+        req,
+        res,
+        status,
+        "text/html",
+        shell({
+          origin: appURL(),
+          path,
+          title:
+            status === 404
+              ? "Страница не найдена | VYX"
+              : "VYX — ошибка запроса",
+          description: "Вернуться к материалам VYX.",
+          noindex: true,
+          body: `<section class="legal"><h1>${status === 404 ? "Страница не найдена" : "Не удалось выполнить запрос"}</h1><p>${status < 500 ? esc(error.message) : "Попробуйте повторить запрос позднее."}</p><a class="button primary" href="/">На главную</a></section>`,
+        }),
+        "no-store",
+      );
+      return true;
+    }
+  }
+  handler.notFound = (req, res) =>
+    respond(
+      req,
+      res,
+      404,
+      "text/html",
+      shell({
+        origin: appURL(),
+        path: new URL(req.url, "http://localhost").pathname,
+        title: "Страница не найдена | VYX",
+        description: "Вернуться к материалам VYX.",
+        noindex: true,
+        body: '<section class="legal"><h1>Страница не найдена</h1><p>Проверьте адрес или найдите материал через поиск.</p><a class="button primary" href="/search">Открыть поиск</a></section>',
+      }),
+      "no-store",
+    );
+  handler.store = store;
+  return handler;
+}

@@ -67,7 +67,9 @@
    };
    if(ready.yandex)pageview('yandex');else load('yandex','https://mc.yandex.ru/metrika/tag.js?id='+counter,init);
   }
-  if(!searchSent&&location.pathname==='/search'&&new URL(location.href).searchParams.has('q')){searchSent=true;track('content_search');}
+  // Every catalogue uses the same search form, including category pages.
+  // Count submitted text searches once; never send the query itself.
+  if(!searchSent&&document.querySelector('form[role="search"]')&&new URL(location.href).searchParams.get('q')?.trim()){searchSent=true;track('content_search');}
  }
  function choose(value){
   if(!['granted','denied'].includes(value))return;

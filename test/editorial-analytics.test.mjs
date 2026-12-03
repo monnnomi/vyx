@@ -8,14 +8,15 @@ import {createEditorialStore} from '../server/editorial-store.js';
 import {createEditorialHandler} from '../server/editorial.js';
 import {createStandaloneServer} from '../server/standalone.js';
 const source=await readFile(new URL('../public/ai-analytics.js',import.meta.url),'utf8');
-function browser({saved,enabled=true,path='/guides/public-guide',article=true}={}){
+function browser({saved,enabled=true,path='/guides/public-guide',article=true,query='PRIVATE-QUERY',searchForm=['/search','/guides','/reviews','/tools'].includes(path)||path.startsWith('/categories/')}={}){
  const nodes=new Map(),scripts=[],events={},documentEvents={},timers=[];
  const storage=new Map(saved?[['vyx-analytics-consent-v1',saved]]:[]);
- const location=new URL('https://joinvyx.com'+path+'?q=PRIVATE-QUERY&code=AUTH-SECRET#PRIVATE-FRAGMENT');
+ const location=new URL('https://joinvyx.com'+path+'?code=AUTH-SECRET#PRIVATE-FRAGMENT');
+ if(query!==null)location.searchParams.set('q',query);
  const articleNode={getBoundingClientRect:()=>({top:100,height:1000}),contains:()=>true};
  const document={title:'Публичный гайд',visibilityState:'visible',referrer:'https://x.com/private-person?token=SECRET',
   getElementById:id=>id==='vyx-analytics-config'?{textContent:JSON.stringify({enabled,googleMeasurementId:'G-TEST1234',yandexCounterId:'114067415'})}:nodes.get(id),
-  querySelector:selector=>selector==='link[rel="canonical"]'?{href:location.origin+path}:selector==='.article-content'&&article?articleNode:null,
+  querySelector:selector=>selector==='link[rel="canonical"]'?{href:location.origin+path}:selector==='.article-content'&&article?articleNode:selector==='form[role="search"]'&&searchForm?{}:null,
   querySelectorAll:()=>[1,2,3],
   createElement:()=>({dataset:{},setAttribute(){},remove(){nodes.delete(this.id);}}),
   body:{appendChild(el){nodes.set(el.id,el);}},head:{appendChild(el){scripts.push(el);}},
@@ -58,6 +59,24 @@ test('search does not export query text; article reading needs visible time and 
  for(const goals of Object.values(b.goals('article_read')))assert.equal(goals.length,0);
  b.document.visibilityState='visible';b.tick(29);for(const goals of Object.values(b.goals('article_read')))assert.equal(goals.length,0);
  b.tick(20);for(const goals of Object.values(b.goals('article_read')))assert.equal(goals.length,1);
+});
+test('submitted searches in every catalogue and category reach both counters once without exporting the query',()=>{
+ for(const path of ['/search','/guides','/reviews','/tools','/categories/coding']){
+  const b=browser({saved:'granted',path,article:false});
+  for(const goals of Object.values(b.goals('content_search')))assert.equal(goals.length,0);
+  b.ready();b.choose('granted');
+  for(const goals of Object.values(b.goals('content_search')))assert.equal(goals.length,1,path);
+  assert.equal(b.goals('content_search').google[0][2].result_count,3);
+  assert.doesNotMatch(JSON.stringify(b.window.dataLayer)+JSON.stringify(b.window.ym.a),/PRIVATE|SECRET|private-person/);
+ }
+ for(const query of [null,'','   ']){
+  const b=browser({saved:'granted',path:'/guides',article:false,query});b.ready();
+  for(const goals of Object.values(b.goals('content_search')))assert.equal(goals.length,0);
+ }
+ const article=browser({saved:'granted',path:'/guides/public-guide'});article.ready();
+ for(const goals of Object.values(article.goals('content_search')))assert.equal(goals.length,0);
+ const declined=browser({saved:'denied',path:'/tools',article:false});
+ assert.equal(declined.scripts.length,0);for(const goals of Object.values(declined.goals('content_search')))assert.equal(goals.length,0);
 });
 test('SEO metadata is unique, empty sections wait for content, schemas and consent scripts respect page visibility',async t=>{
  const previous=process.env.NODE_ENV;process.env.NODE_ENV='production';

@@ -9,7 +9,8 @@
 - GA4 enhanced measurement выключен в кабинете. Приложение отправляет один ручной page_view. Для Метрики используются defer и ручной hit. Webvisor, clickmap, автоматические ссылки в инициализации и рекламная персонализация не включаются. Существующие автоцели в кабинете Метрики оставлены включёнными; для AI-платформы созданы отдельные ручные цели.
 - В URL убираются параметры и hash, из referrer сохраняется только origin. Тексты внутреннего поиска не передаются. Число найденных материалов передаётся как result_count.
 - События: article_read (30 видимых секунд и половина статьи достигнута), article_save, share_click, code_copy_click, content_search, affiliate_click, rss_open, tool_visit. tool_visit содержит только destination hostname.
-- В Метрике созданы цели с точным идентификатором article_read, content_search, affiliate_click. До появления настоящих партнёрских ссылок переходы по ним нельзя проверить на production.
+- Для полного учёта действий в Метрике нужны восемь целей типа «Целевое событие» с точными идентификаторами: article_read, content_search, affiliate_click, article_save, share_click, code_copy_click, rss_open, tool_visit. Не создавайте дубли существующих целей.
+- Событие content_search учитывает непустой текстовый поиск в общем поиске, гайдах, обзорах, инструментах и категориях. Пустая форма не считается поиском; запрос и параметры URL не передаются. Повторное согласие на той же странице не создаёт ещё одно событие.
 - В GA4 создана связь существующего VYX Web с подтверждённым Search Console ресурсом https://joinvyx.com/.
 - SEO: уникальные описания разделов, fallback SEO для категорий, JSON-LD Article/CollectionPage/WebPage и BreadcrumbList, canonical. Пустые каталоги и поиск noindex; sitemap включает только разделы с публикациями и lastmod материалов. Старый форум остаётся HTTP 410.
 

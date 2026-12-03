@@ -34,12 +34,16 @@ export function shell({
   settings = {},
   noindex = false,
   schema = null,
+  imageAlt = title,
+  largeImage = false,
   active = "",
   analytics = false,
 }) {
   const canonical = origin + path;
   const tracking = analytics ? editorialAnalyticsConfig() : null;
   const analyticsHead = tracking?.enabled ? `<script type="application/json" id="vyx-analytics-config">${JSON.stringify(tracking).replace(/</g,"\\u003c")}</script><script defer src="/ai-analytics.js"></script>` : "";
+  const section = path.match(/^\/(reviews|guides|tools)\//)?.[1];
+  const parent = section ? {"@type":"ListItem", position:2, name:labels[{reviews:'review',guides:'guide',tools:'tool'}[section]], item:origin+'/'+section} : null;
   const breadcrumbs =
     path !== "/"
       ? [
@@ -47,20 +51,27 @@ export function shell({
             "@type": "BreadcrumbList",
             itemListElement: [
               { "@type": "ListItem", position: 1, name: "VYX", item: origin },
+              ...(parent ? [parent] : []),
               {
                 "@type": "ListItem",
-                position: 2,
-                name: title,
+                position: parent ? 3 : 2,
+                name: schema?.name || title.replace(/ \| VYX$/, ''),
                 item: canonical,
               },
             ],
           },
         ]
       : [];
+  const organization = {"@type":"Organization", "@id":origin+"/#organization", name:"VYX", url:origin+"/about", logo:{"@type":"ImageObject",url:origin+"/assets/vyx-apple-touch-v1.png"}};
+  const website = {"@type":"WebSite", "@id":origin+"/#website", name:"VYX", url:origin+"/", inLanguage:"ru", description:settings.seoDescription || settings.summary || description, publisher:{"@id":organization["@id"]}};
+  const pageSchema = schema?.["@type"] === "WebSite" ? {"@type":"WebPage", name:title, description, url:canonical} : schema || {"@type":"WebPage",name:title,description,url:canonical};
   const structured = {
     "@context": "https://schema.org",
-    "@graph": [schema || {"@type":"WebPage",name:title,description,url:canonical,inLanguage:"ru"}, ...breadcrumbs],
+    "@graph": [{...pageSchema,"@id":canonical+"#webpage",inLanguage:"ru",isPartOf:{"@id":website["@id"]}}, organization, website, ...breadcrumbs],
   };
+  const image = schema?.image || origin + "/assets/vyx-apple-touch-v1.png";
+  const robots = noindex ? 'noindex,follow' : 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1';
+  const social = `<meta property="og:locale" content="ru_RU"><meta property="og:image:alt" content="${esc(imageAlt)}"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}"><meta name="twitter:image:alt" content="${esc(imageAlt)}">${schema?.["@type"] === "Article" ? `<meta property="article:published_time" content="${esc(schema.datePublished)}"><meta property="article:modified_time" content="${esc(schema.dateModified)}">` : ""}`;
   const navigation = settings.menu
     ? settings.menu.split("\n").map((line) => {
         const [label, href] = line.split("|");
@@ -71,7 +82,7 @@ export function shell({
         ["/guides", "Гайды"],
         ["/tools", "AI-инструменты"],
       ];
-  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><meta name="theme-color" content="#0a0a0f">${noindex ? '<meta name="robots" content="noindex,follow">' : ""}<link rel="canonical" href="${esc(canonical)}"><meta property="og:type" content="${schema?.["@type"] === "Article" ? "article" : "website"}"><meta property="og:site_name" content="VYX"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(schema?.image || origin + "/assets/vyx-apple-touch-v1.png")}"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/ai-mark.svg"><link rel="manifest" href="/app.webmanifest"><link rel="alternate" type="application/rss+xml" title="VYX — публикации" href="/feed.xml"><link rel="stylesheet" href="/ai-platform.css"><script defer src="/ai-platform.js"></script>${analyticsHead}<script type="application/ld+json">${JSON.stringify(structured).replace(/</g, "\\u003c")}</script></head><body><a class="skip-link" href="#content">К содержанию</a><header class="site-header"><a class="brand" href="/" aria-label="VYX — главная">${logo}</a><nav id="site-navigation" aria-label="Главная навигация">${navigation.map(([href, text]) => `<a href="${href}" ${active === href ? 'aria-current="page"' : ""}>${text}</a>`).join("")}</nav><div class="header-actions"><a class="search-link" href="/search" aria-label="Поиск">⌕<span>Поиск</span></a><button type="button" class="icon-button" data-theme aria-label="Переключить тему">◐</button><button type="button" class="menu-toggle" aria-expanded="false" aria-controls="site-navigation">Меню</button></div></header><main id="content">${body}</main><footer class="site-footer"><div><a class="brand" href="/">${logo}</a><p>Discover. Learn. Build.</p><p class="muted">Практический взгляд на искусственный интеллект.</p></div><div><h2>Исследовать</h2><a href="/reviews">Обзоры</a><a href="/guides">Гайды</a><a href="/tools">AI-инструменты</a><a href="/feed.xml">Подписка по RSS</a></div><div><h2>Платформа</h2><a href="/about">О VYX</a><a href="/disclosure">Партнёрские ссылки</a><a href="/privacy">Конфиденциальность</a><a href="/terms">Условия использования</a>${tracking?.enabled ? '<button class="text-link" type="button" data-analytics-settings>Настройки аналитики</button>' : ""}${settings.email ? `<a href="mailto:${esc(settings.email)}">Связаться с редакцией</a>` : ""}${settings.socialURL ? `<a href="${esc(settings.socialURL)}" rel="noopener noreferrer">Социальный канал</a>` : ""}</div><div class="footer-bottom"><span>© ${new Date().getFullYear()} VYX</span><span>Инструменты. Знания. Возможности.</span></div></footer><p class="toast" role="status" aria-live="polite" hidden></p></body></html>`;
+  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><meta name="theme-color" content="#0a0a0f"><meta name="robots" content="${robots}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:type" content="${schema?.["@type"] === "Article" ? "article" : "website"}"><meta property="og:site_name" content="VYX"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(image)}"><meta name="twitter:card" content="${largeImage ? 'summary_large_image' : 'summary'}">${social}<link rel="icon" href="/ai-mark.svg"><link rel="manifest" href="/app.webmanifest"><link rel="alternate" type="application/rss+xml" title="VYX — публикации" href="/feed.xml"><link rel="stylesheet" href="/ai-platform.css"><script defer src="/ai-platform.js"></script>${analyticsHead}<script type="application/ld+json">${JSON.stringify(structured).replace(/</g, "\\u003c")}</script></head><body><a class="skip-link" href="#content">К содержанию</a><header class="site-header"><a class="brand" href="/" aria-label="VYX — главная">${logo}</a><nav id="site-navigation" aria-label="Главная навигация">${navigation.map(([href, text]) => `<a href="${href}" ${active === href ? 'aria-current="page"' : ""}>${text}</a>`).join("")}</nav><div class="header-actions"><a class="search-link" href="/search" aria-label="Поиск">⌕<span>Поиск</span></a><button type="button" class="icon-button" data-theme aria-label="Переключить тему">◐</button><button type="button" class="menu-toggle" aria-expanded="false" aria-controls="site-navigation">Меню</button></div></header><main id="content">${body}</main><footer class="site-footer"><div><a class="brand" href="/">${logo}</a><p>Discover. Learn. Build.</p><p class="muted">Практический взгляд на искусственный интеллект.</p></div><div><h2>Исследовать</h2><a href="/reviews">Обзоры</a><a href="/guides">Гайды</a><a href="/tools">AI-инструменты</a><a href="/feed.xml">Подписка по RSS</a></div><div><h2>Платформа</h2><a href="/about">О VYX</a><a href="/disclosure">Партнёрские ссылки</a><a href="/privacy">Конфиденциальность</a><a href="/terms">Условия использования</a>${tracking?.enabled ? '<button class="text-link" type="button" data-analytics-settings>Настройки аналитики</button>' : ""}${settings.email ? `<a href="mailto:${esc(settings.email)}">Связаться с редакцией</a>` : ""}${settings.socialURL ? `<a href="${esc(settings.socialURL)}" rel="noopener noreferrer">Социальный канал</a>` : ""}</div><div class="footer-bottom"><span>© ${new Date().getFullYear()} VYX</span><span>Инструменты. Знания. Возможности.</span></div></footer><p class="toast" role="status" aria-live="polite" hidden></p></body></html>`;
 }
 export function partnerCard(record, source) {
   const d = record.data;
@@ -132,6 +143,7 @@ export function listing(
     page = 1,
     title,
     summary,
+    fixedCategory = false,
   },
 ) {
   let results = records.filter((r) =>
@@ -151,11 +163,22 @@ export function listing(
   const count = results.length,
     total = Math.max(1, Math.ceil(count / 12));
   const shown = results.slice((page - 1) * 12, page * 12);
-  const params = new URLSearchParams({ q: query, category, tag, sort });
+  const params = new URLSearchParams();
+  if (query) params.set('q', query);
+  if (category && !fixedCategory) params.set('category', category);
+  if (tag) params.set('tag', tag);
+  if (sort !== 'new') params.set('sort', sort);
+  const pageURL = number => {
+    const p = new URLSearchParams(params);
+    if (number > 1) p.set('page', number);
+    return p.size ? '?' + p : '?';
+  };
   return {
     count,
     total,
-    body: `<div class="page-container listing"><header class="page-heading"><p class="eyebrow">VYX / ${esc(title)}</p><h1>${esc(title)}</h1><p>${esc(summary)}</p></header><form class="filter-bar" role="search"><label class="search-field"><span class="sr-only">Поиск по материалам</span><input type="search" name="q" value="${esc(query)}" placeholder="Поиск по названию или задаче" maxlength="120"></label><label><span class="sr-only">Категория</span><select name="category"><option value="">Все категории</option>${records
+    items: shown,
+    offset: (page - 1) * 12,
+    body: `<div class="page-container listing"><header class="page-heading"><p class="eyebrow">VYX / ${esc(title)}</p><h1>${esc(title)}</h1><p>${esc(summary)}</p></header><form class="filter-bar" role="search"><label class="search-field"><span class="sr-only">Поиск по материалам</span><input type="search" name="q" value="${esc(query)}" placeholder="Поиск по названию или задаче" maxlength="120"></label>${fixedCategory ? '' : `<label><span class="sr-only">Категория</span><select name="category"><option value="">Все категории</option>${records
       .filter(
         (r) =>
           r.kind === "category" &&
@@ -167,7 +190,7 @@ export function listing(
       )
       .join(
         "",
-      )}</select></label><label><span class="sr-only">Сортировка</span><select name="sort"><option value="new">Сначала новые</option><option value="title" ${sort === "title" ? "selected" : ""}>По названию</option></select></label>${tag ? `<input type="hidden" name="tag" value="${esc(tag)}">` : ""}<button class="button primary">Найти</button></form><p class="muted" role="status">${count ? `Материалов найдено · ${count}` : "Пока нет опубликованных материалов"}</p>${shown.length ? `<div class="cards">${shown.map((r) => card(r, records)).join("")}</div>` : `<div class="empty-state"><h2>${query || category ? "Ничего не найдено" : "Здесь появятся первые публикации"}</h2><p>${query || category ? "Попробуйте другой запрос или сбросьте фильтры." : "Материалы появятся после редакционной проверки."}</p>${query || category ? '<a class="text-link" href="?">Сбросить фильтры</a>' : ""}</div>`}${total > 1 ? `<nav class="pagination" aria-label="Страницы">${page > 1 ? `<a href="?${params}&page=${page - 1}">Назад</a>` : ""}<span>${page} / ${total}</span>${page < total ? `<a href="?${params}&page=${page + 1}">Далее</a>` : ""}</nav>` : ""}</div>`,
+      )}</select></label>`}<label><span class="sr-only">Сортировка</span><select name="sort"><option value="new">Сначала новые</option><option value="title" ${sort === "title" ? "selected" : ""}>По названию</option></select></label>${tag ? `<input type="hidden" name="tag" value="${esc(tag)}">` : ""}<button class="button primary">Найти</button></form><p class="muted" role="status">${count ? `Материалов найдено · ${count}` : "Пока нет опубликованных материалов"}</p>${shown.length ? `<div class="cards">${shown.map((r) => card(r, records)).join("")}</div>` : `<div class="empty-state"><h2>${query || category ? "Ничего не найдено" : "Здесь появятся первые публикации"}</h2><p>${query || category ? "Попробуйте другой запрос или сбросьте фильтры." : "Материалы появятся после редакционной проверки."}</p>${query || category ? '<a class="text-link" href="?">Сбросить фильтры</a>' : ""}</div>`}${total > 1 ? `<nav class="pagination" aria-label="Страницы">${page > 1 ? `<a href="${esc(pageURL(page - 1))}">Назад</a>` : ""}<span>${page} / ${total}</span>${page < total ? `<a href="${esc(pageURL(page + 1))}">Далее</a>` : ""}</nav>` : ""}</div>`,
   };
 }
 export function article(record, records) {
@@ -199,7 +222,7 @@ export function article(record, records) {
           .map((v) => `<li>${esc(v)}</li>`)
           .join("")}</ul></section>`
       : "";
-  return `<div class="page-container article-page"><nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="/">VYX</a><span>/</span><a href="/${sections[record.kind]}">${labels[record.kind]}</a><span>/</span><span>${esc(d.title)}</span></nav><header class="article-heading"><p class="eyebrow">${esc(category?.data.title || labels[record.kind])}${d.demo ? " · Демонстрационный материал" : ""}</p><h1>${esc(d.title)}</h1><p class="lead">${esc(d.summary)}</p><div class="article-meta"><span>${esc(d.author || "Редакция VYX")}</span><span>Опубликовано ${date(record.publishedAt)}</span><span>Обновлено ${date(record.updatedAt)}</span>${d.difficulty ? `<span>${esc(d.difficulty)}</span>` : ""}${d.duration ? `<span>${esc(d.duration)}</span>` : ""}</div>${d.cover ? `<img class="article-cover" src="${esc(d.cover)}" alt="${esc(d.coverAlt)}" fetchpriority="high">` : ""}</header><div class="article-layout"><aside class="toc"><details open><summary>В этом материале</summary><nav aria-label="Оглавление">${rendered.toc.map((h) => `<a href="#${h.id}">${esc(h.title)}</a>`).join("")}</nav></details><button class="text-link" data-share>Поделиться</button><button class="text-link" data-save="${record.id}" aria-pressed="false">Сохранить</button></aside><article class="article-content">${d.requirements ? `<aside class="callout"><strong>Перед началом</strong><p>${esc(d.requirements)}</p></aside>` : ""}${record.kind === "tool" ? `<dl class="tool-facts">${d.toolType ? `<div><dt>Тип</dt><dd>${esc(d.toolType)}</dd></div>` : ""}<div><dt>Бесплатный тариф</dt><dd>${d.freePlan ? "Есть" : "Не указан"}</dd></div><div><dt>API</dt><dd>${d.api ? "Есть" : "Не указан"}</dd></div>${d.price ? `<div><dt>Стоимость</dt><dd>${esc(d.price)}</dd></div>` : ""}</dl>` : ""}${rendered.html}${lines("Основные возможности", d.features)}${lines("Сценарии применения", d.useCases)}${d.price && record.kind !== "tool" ? `<h2>Стоимость</h2><p>${esc(d.price)}</p>` : ""}${lines("Преимущества", d.pros)}${lines("Ограничения", d.cons)}${d.conclusion ? `<h2>Итог</h2><p>${esc(d.conclusion)}</p>` : ""}${partners.map((p) => partnerCard(p, record.id)).join("")}${d.officialURL ? `<p><a class="button secondary" href="${esc(d.officialURL)}" rel="noopener noreferrer">Официальный сайт</a></p>` : ""}${partners.some((p) => p.data.referralURL) ? '<p class="disclosure">Некоторые ссылки в материале — партнёрские. VYX может получить вознаграждение за переход или покупку. <a href="/disclosure">Как это работает</a></p>' : ""}<div class="article-tags">${d.tags
+  return `<div class="page-container article-page"><nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="/">VYX</a><span>/</span><a href="/${sections[record.kind]}">${labels[record.kind]}</a><span>/</span><span>${esc(d.title)}</span></nav><header class="article-heading"><p class="eyebrow">${esc(category?.data.title || labels[record.kind])}${d.demo ? " · Демонстрационный материал" : ""}</p><h1>${esc(d.title)}</h1><p class="lead">${esc(d.summary)}</p><div class="article-meta"><span>${esc(d.author || "Редакция VYX")}</span><span>Опубликовано ${date(record.publishedAt)}</span><span>Обновлено ${date(record.updatedAt)}</span>${d.difficulty ? `<span>${esc(d.difficulty)}</span>` : ""}${d.duration ? `<span>${esc(d.duration)}</span>` : ""}</div>${d.cover ? `<img class="article-cover" src="${esc(d.cover)}" alt="${esc(d.coverAlt)}" fetchpriority="high">` : ""}</header><div class="article-layout"><aside class="toc"><details open><summary>В этом материале</summary><nav aria-label="Оглавление">${rendered.toc.map((h) => `<a href="#${h.id}">${esc(h.title)}</a>`).join("")}</nav></details><button class="text-link" data-share>Поделиться</button><button class="text-link" data-save="${record.id}" aria-pressed="false">Сохранить</button></aside><article class="article-content">${d.requirements ? `<aside class="callout"><strong>Перед началом</strong><p>${esc(d.requirements)}</p></aside>` : ""}${record.kind === "tool" ? `<dl class="tool-facts">${d.toolType ? `<div><dt>Тип</dt><dd>${esc(d.toolType)}</dd></div>` : ""}<div><dt>Бесплатный тариф</dt><dd>${d.freePlan ? "Есть" : "Не указан"}</dd></div><div><dt>API</dt><dd>${d.api ? "Есть" : "Не указан"}</dd></div>${d.price ? `<div><dt>Стоимость</dt><dd>${esc(d.price)}</dd></div>` : ""}</dl>` : ""}${rendered.html}${lines("Основные возможности", d.features)}${lines("Сценарии применения", d.useCases)}${d.price && record.kind !== "tool" ? `<h2>Стоимость</h2><p>${esc(d.price)}</p>` : ""}${lines("Преимущества", d.pros)}${lines("Ограничения", d.cons)}${d.conclusion ? `<h2>Итог</h2><p>${esc(d.conclusion)}</p>` : ""}${partners.map((p) => partnerCard(p, record.id)).join("")}${d.officialURL ? `<p><a class="button secondary" href="${esc(d.officialURL)}" rel="noopener noreferrer">Официальный сайт</a></p>` : ""}${partners.some((p) => p.data.referralURL) ? '<p class="disclosure">Некоторые ссылки в материале — партнёрские. VYX может получить вознаграждение за переход или покупку. <a href="/disclosure">Как это работает</a></p>' : ""}<div class="article-tags">${records.filter(r => r.kind === "category" && d.categories.includes(r.id)).map(c => `<a href="${recordPath(c)}">${esc(c.data.title)}</a>`).join("")}${d.tags
     .map((id) => records.find((r) => r.id === id))
     .filter(Boolean)
     .map((t) => `<a href="/search?tag=${t.id}">#${esc(t.data.title)}</a>`)

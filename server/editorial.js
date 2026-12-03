@@ -29,6 +29,7 @@ import { pipeline } from "node:stream/promises";
 import { join } from "node:path";
 import { randomUUID, createHash, randomBytes } from "node:crypto";
 import { validMediaBytes } from "./media.js";
+import { collectionSchema, publicationSchema, sitemapEntries, llmsIndex } from "./editorial-seo.js";
 
 let instance;
 export function editorialHandler(req, res) {
@@ -140,6 +141,13 @@ export function createEditorialHandler({
   async function handler(req, res) {
     const url = new URL(req.url, "http://localhost"),
       path = url.pathname;
+    const trimmed = path.replace(/\/+$/, "");
+    if (path !== trimmed && trimmed && ["GET", "HEAD"].includes(req.method) &&
+      (/^\/(reviews|guides|tools|categories)\/[^/]+$/.test(trimmed) ||
+       ["/reviews", "/guides", "/tools", "/search", "/about", "/privacy", "/terms", "/disclosure"].includes(trimmed))) {
+      move(res, trimmed + url.search);
+      return true;
+    }
     if (
       ![
         "/",
@@ -362,19 +370,7 @@ export function createEditorialHandler({
         return true;
       }
       if (path === "/sitemap.xml") {
-        const urls = [
-          "/",
-          ...[["/reviews","review"],["/guides","guide"],["/tools","tool"]].filter(([,kind])=>records.some(r=>r.kind===kind)).map(([path])=>path),
-          "/about",
-          ...records
-            .filter(
-              (r) =>
-                ["review", "guide", "tool"].includes(r.kind) ||
-                (r.kind === "category" &&
-                  records.some((a) => a.data.categories.includes(r.id))),
-            )
-            .map(recordPath),
-        ];
+        const urls = sitemapEntries(records);
         respond(
           req,
           res,
@@ -382,9 +378,8 @@ export function createEditorialHandler({
           "application/xml",
           '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
             urls
-              .map((p) => {
-                const record=records.find(r=>["guide","review","tool","category"].includes(r.kind)&&recordPath(r)===p);
-                return `<url><loc>${esc(origin + p)}</loc>${record?.updatedAt ? `<lastmod>${esc(record.updatedAt)}</lastmod>` : ""}</url>`;
+              .map(({path: p, modified}) => {
+                return `<url><loc>${esc(origin + p)}</loc>${modified ? `<lastmod>${esc(modified)}</lastmod>` : ""}</url>`;
               })
               .join("") +
             "</urlset>",
@@ -397,7 +392,7 @@ export function createEditorialHandler({
           res,
           200,
           "text/plain",
-          `# VYX\n\n> Русскоязычная платформа об искусственном интеллекте.\n\n- [Обзоры](${origin}/reviews)\n- [Гайды](${origin}/guides)\n- [Инструменты](${origin}/tools)\n- [Карта сайта](${origin}/sitemap.xml)\n\nАвтор, даты и партнёрские условия указаны в публикациях. Демо-материалы помечены.\n`,
+          llmsIndex(records, origin),
         );
         return true;
       }
@@ -462,16 +457,17 @@ export function createEditorialHandler({
           200,
           "text/html",
           page(
-            "VYX — нейросети, обзоры и практические гайды",
+            settings.seoTitle || "VYX — нейросети, обзоры и практические гайды",
             home(records, settings),
             {
               path: "/",
+              description: settings.seoDescription || settings.summary,
               schema: {
                 "@type": "WebSite",
                 name: "VYX",
                 url: origin,
                 inLanguage: "ru",
-                description: settings.summary,
+                description: settings.seoDescription || settings.summary,
               },
             },
           ),
@@ -481,6 +477,17 @@ export function createEditorialHandler({
       const match = path.match(
         /^\/(reviews|guides|tools|categories)\/([^/]+)$/,
       );
+      const listingOptions = () => {
+        const page = Number(url.searchParams.get("page") || 1);
+        if (!Number.isSafeInteger(page) || page < 1 || page > 10000)
+          fail(400, "Некорректный номер страницы.");
+        return {
+          page,
+          query: (url.searchParams.get("q") || "").slice(0, 120),
+          tag: url.searchParams.get("tag") || "",
+          sort: url.searchParams.get("sort") === "title" ? "title" : "new",
+        };
+      };
       if (match) {
         const kind = routeKinds[match[1]],
           record = records.find((r) => r.kind === kind && r.slug === match[2]);
@@ -493,52 +500,37 @@ export function createEditorialHandler({
           fail(404, "Материал не найден.");
         }
         if (kind === "category") {
+          const options = listingOptions();
           const categorySummary = record.data.summary || `Гайды, обзоры и AI-инструменты по теме «${record.data.title}». Практические материалы и сценарии применения на VYX.`;
           const result = listing(records, {
+            ...options,
             title: record.data.title,
             summary: categorySummary,
             category: record.id,
+            fixedCategory: true,
           });
-          if (!result.count) fail(404, "В категории пока нет публикаций.");
+          if (options.page > result.total || (!result.count && !options.query && !options.tag)) fail(404, "В категории пока нет публикаций.");
+          const canonical = options.page > 1 ? path + "?page=" + options.page : path;
+          const categoryTitle = (record.data.seoTitle || `${record.data.title}: гайды и AI-инструменты`) + (options.page > 1 ? ` — страница ${options.page}` : "");
           respond(
             req,
             res,
             200,
             "text/html",
             page(
-              (record.data.seoTitle || `${record.data.title}: гайды и AI-инструменты`) + " | VYX",
+              categoryTitle + " | VYX",
               result.body,
               {
                 description: record.data.seoDescription || categorySummary,
-                schema: {"@type":"CollectionPage",name:record.data.title,description:categorySummary,url:origin+path},
+                path: canonical,
+                noindex: !result.count || !!options.query || !!options.tag || options.sort !== "new",
+                schema: collectionSchema(record.data.title, categorySummary, origin, canonical, result),
               },
             ),
           );
           return true;
         }
-        const schema = {
-          "@type": kind === "tool" ? "SoftwareApplication" : "Article",
-          name: record.data.title,
-          headline: record.data.title,
-          description: record.data.summary,
-          url: origin + path,
-          inLanguage: "ru",
-          datePublished: record.publishedAt,
-          dateModified: record.updatedAt,
-          author: {
-            "@type": /^(VYX|Редакция VYX)$/i.test(record.data.author || "Редакция VYX") ? "Organization" : "Person",
-            name: record.data.author || "Редакция VYX",
-          },
-          publisher: { "@type": "Organization", name: "VYX", url: origin },
-        };
-        if (record.data.cover)
-          schema.image = record.data.cover.startsWith("/")
-            ? origin + record.data.cover
-            : record.data.cover;
-        if (kind === "tool") {
-          schema.applicationCategory = record.data.toolType || "AI";
-          delete schema.headline;
-        }
+        const schema = publicationSchema(record, records, origin);
         respond(
           req,
           res,
@@ -550,6 +542,8 @@ export function createEditorialHandler({
             {
               description: record.data.seoDescription || record.data.summary,
               schema,
+              imageAlt: record.data.coverAlt || record.data.title,
+              largeImage: !!record.data.cover,
             },
           ),
         );
@@ -563,27 +557,22 @@ export function createEditorialHandler({
           ],
           "/guides": [
             "Гайды по нейросетям",
-            "Пошаговые гайды по ChatGPT, Codex и другим нейросетям: настройка, примеры запросов и применение AI-инструментов в реальных задачах.",
+            "Как пользоваться ChatGPT и Codex, создавать сайты с ИИ и оформлять подписки на нейросети. Пошаговые инструкции, настройки и примеры задач.",
           ],
-          "/tools": ["Каталог AI-инструментов", "Каталог нейросетей и AI-инструментов для текста, изображений, видео, программирования и автоматизации. Подберите сервис под свою задачу."],
+          "/tools": ["Инструменты и сервисы для нейросетей", "Сервисы для работы с нейросетями: подписки и аккаунты ChatGPT, Claude и Gemini, VPN и прокси. Рекомендации VYX, пробный доступ и промокоды."],
           "/search": [
             "Поиск по VYX",
             "Найдите обзоры, гайды и AI-инструменты.",
           ],
         };
       const [title, summary] = titles[path];
-      const number = Number(url.searchParams.get("page") || 1);
-      if (!Number.isSafeInteger(number) || number < 1 || number > 10000)
-        fail(400, "Некорректный номер страницы.");
+      const options = listingOptions(), number = options.page;
       const result = listing(records, {
         kind,
         title,
         summary,
-        query: (url.searchParams.get("q") || "").slice(0, 120),
+        ...options,
         category: url.searchParams.get("category") || "",
-        tag: url.searchParams.get("tag") || "",
-        sort: url.searchParams.get("sort") || "new",
-        page: number,
       });
       if (number > result.total) fail(404, "Страница не найдена.");
       const canonical = number > 1 ? path + "?page=" + number : path;
@@ -592,13 +581,14 @@ export function createEditorialHandler({
         res,
         200,
         "text/html",
-        page(title + " | VYX", result.body, {
+        page(title + (number > 1 ? ` — страница ${number}` : "") + " | VYX", result.body, {
           path: canonical,
           description: summary,
-          schema: {"@type":"CollectionPage",name:title,description:summary,url:origin+canonical},
+          schema: collectionSchema(title, summary, origin, canonical, result),
           noindex:
             !result.count ||
             path === "/search" ||
+            options.sort !== "new" ||
             !!url.searchParams.get("q") ||
             !!url.searchParams.get("category") ||
             !!url.searchParams.get("tag"),

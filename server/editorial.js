@@ -459,7 +459,7 @@ export function createEditorialHandler({
           200,
           "text/html",
           page(
-            settings.seoTitle || "VYX — нейросети, обзоры и практические гайды",
+            settings.seoTitle || "VYX — новости нейросетей, обзоры и гайды",
             home(records, settings),
             {
               path: "/",

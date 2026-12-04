@@ -20,6 +20,7 @@ test('AI news publish through the editor, stay private before publication and ap
  const post=(record,origin=base,cookie='editor=yes')=>fetch(base+'/api/editorial',{method:'POST',headers:{cookie,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({action:'save',record})});
  const draft={kind:'news',slug:'new-model',status:'draft',data:{title:'Новая модель',author:'VYX',body:'Короткая **новость** с [источником](https://example.com/release).\n\n![Иллюстрация](/ai-mark.svg)',officialURL:'https://example.com/release'}};
  const empty=await get('/news');assert.equal(empty.response.status,200);assert.match(empty.html,/Скоро здесь появятся новости/);assert.match(empty.html,/noindex,follow/);assert.match(empty.html,/href="\/news" aria-current="page"/);
+ const homeEmpty=(await get('/')).html;assert.match(homeEmpty,/Новости искусственного интеллекта/);assert.match(homeEmpty,/Скоро здесь появятся новости/);assert(homeEmpty.indexOf('home-news') < homeEmpty.indexOf('Найди свой инструмент'));
  assert.equal((await post(draft,base,'')).status,401);assert.equal((await post(draft,'https://evil.test')).status,403);
  assert.equal((await post({...draft,status:'published',data:{...draft.data,body:''}})).status,400);
  assert.equal((await post({...draft,data:{...draft.data,officialURL:'javascript:alert(1)'}})).status,400);
@@ -31,6 +32,7 @@ test('AI news publish through the editor, stay private before publication and ap
  const page=await get('/news/new-model');assert.equal(page.response.status,200);assert.match(page.html,/>Источник<\/a>/);assert.match(page.html,/<img src="\/ai-mark.svg"/);assert.doesNotMatch(page.html,/В этом материале/);
  const graph=JSON.parse(page.html.match(/type="application\/ld\+json">(.*?)<\/script>/s)[1])['@graph'];assert.equal(graph[0]['@type'],'NewsArticle');assert.equal(graph[0].mainEntityOfPage,base+'/news/new-model');assert.match(page.html,/og:type" content="article"/);assert.match(page.html,/article:published_time/);
  assert.deepEqual(graph.find(n=>n['@type']==='BreadcrumbList').itemListElement.map(n=>n.item),[base,base+'/news',base+'/news/new-model']);
+ const homePublished=(await get('/')).html;assert(homePublished.indexOf('/news/new-model') < homePublished.indexOf('Найди свой инструмент'));assert.match(homePublished,/Все новости →/);assert.doesNotMatch(homePublished,/class="hero"/);
  const listing=(await get('/news')).html;assert.match(listing,/class="news-list"/);assert.match(listing,/class="news-card/);assert.doesNotMatch(listing,/noindex,follow/);
  for(const path of ['/news?q=модель','/search?q=модель','/feed.xml','/sitemap.xml','/llms.txt','/'])assert.match((await get(path)).html,/\/news\/new-model/);
  assert.match((await get('/news?q=модель')).html,/noindex,follow/);

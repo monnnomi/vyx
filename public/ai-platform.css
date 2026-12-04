@@ -1378,3 +1378,8 @@ th {
 .news-image { overflow: hidden; border-radius: 12px; }
 .news-image img { display: block; width: 100%; aspect-ratio: 1.5; object-fit: cover; }
 @media (max-width: 600px) { .news-card { padding: 20px; } .news-card.has-cover { grid-template-columns: 1fr; gap: 20px; } .news-image { max-width: 240px; } }
+
+.home-news { padding-top: 16px; }
+.home-news .page-heading { margin-bottom: 24px; }
+.home-news h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.15; }
+.news-more { margin-top: 24px; }

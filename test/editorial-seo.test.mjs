@@ -56,3 +56,16 @@ test('category pagination exposes every publication once, canonical URLs stay cl
   assert.equal(serviceGraph[0]['@type'],'WebPage');assert.equal(serviceGraph[0].mainEntity['@type'],'Service');
   assert(!serviceGraph.some(n=>n.aggregateRating||n.offers));
 });
+
+
+test('publication images keep the cover priority and exclude unsafe inline URLs from search previews', async () => {
+  const {publicationSchema}=await import('../server/editorial-seo.js');
+  const {validateRecord}=await import('../server/editorial-store.js');
+  const make=data=>({id:'story',...validateRecord({kind:'news',slug:'story',status:'published',data:{title:'Новость',author:'VYX',summary:'Описание новости',body:'Текст',...data}})});
+  const origin='https://example.test';
+  const fallback=make({body:'![bad](javascript:alert)\n![График](/editorial-media/chart.png)',focusQuery:'модель на видеокарте',searchQueries:'локальная модель\nскорость генерации'});
+  assert.equal(publicationSchema(fallback,[],origin).image,origin+'/editorial-media/chart.png');
+  assert.equal(publicationSchema(make({...fallback.data,cover:'/editorial-media/cover.png'}),[],origin).image,origin+'/editorial-media/cover.png');
+  assert.equal(publicationSchema(make({body:'![bad](javascript:alert)'}),[],origin).image,undefined);
+  assert.equal(fallback.data.focusQuery,'модель на видеокарте');
+});

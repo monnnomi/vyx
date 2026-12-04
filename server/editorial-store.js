@@ -106,6 +106,8 @@ export function validateRecord(input) {
     logo: safeURL(d.logo),
     seoTitle: string(d.seoTitle, 180),
     seoDescription: string(d.seoDescription, 300),
+    focusQuery: string(d.focusQuery, 120),
+    searchQueries: string(d.searchQueries, 1200),
     categories: ids(d.categories),
     tags: ids(d.tags),
     partners: ids(d.partners),

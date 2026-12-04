@@ -1,4 +1,4 @@
-import { sections } from './editorial-store.js';
+import { sections, safeURL } from './editorial-store.js';
 
 const contentKinds = new Set(['guide', 'review', 'news', 'tool']);
 const pathFor = r => `/${sections[r.kind]}/${r.slug}`;
@@ -20,12 +20,18 @@ export function collectionSchema(name, description, origin, path, result) {
 
 export function publicationSchema(record, records, origin) {
   const d = record.data, url = origin + pathFor(record);
-  const image = d.cover || d.logo;
+  let image = d.cover || d.logo;
+  if (!image) {
+    for (const match of String(d.body || '').matchAll(/!\[[^\]\n]*\]\(([^\s)]+)\)/g)) {
+      try { image = safeURL(match[1]); } catch { continue; }
+      if (image) break;
+    }
+  }
   const categories = records.filter(r => r.kind === 'category' && d.categories.includes(r.id));
   const organization = /^(VYX|Редакция VYX)$/i.test(d.author || 'Редакция VYX');
   const schema = {
     '@type': record.kind === 'tool' ? 'WebPage' : record.kind === 'news' ? 'NewsArticle' : 'Article',
-    name: d.title, description: d.summary, url, inLanguage: 'ru',
+    name: d.title, description: d.seoDescription || d.summary, url, inLanguage: 'ru',
     datePublished: record.publishedAt, dateModified: record.updatedAt,
     author: organization
       ? {'@type': 'Organization', '@id': origin + '/#organization', name: 'VYX', url: origin + '/about'}
@@ -66,7 +72,7 @@ export function sitemapEntries(records) {
 export function llmsIndex(records, origin) {
   const line = value => String(value || '').replace(/[\r\n\[\]]/g, ' ').trim();
   const groups = [['news', 'Новости'], ['guide', 'Гайды'], ['review', 'Обзоры'], ['tool', 'Инструменты и сервисы']];
-  return '# VYX — нейросети и AI-инструменты\n\n> Русскоязычные гайды по ChatGPT и Codex, обзоры ИИ и каталог сервисов.\n\n'
+  return '# VYX — нейросети и AI-инструменты\n\n> Новости нейросетей, русскоязычные гайды по ChatGPT и Codex, обзоры ИИ и каталог сервисов.\n\n'
     + `Канонический сайт: ${origin}/\nКарта сайта: ${origin}/sitemap.xml\nRSS: ${origin}/feed.xml\n\n`
     + groups.map(([kind, title]) => `## ${title}\n\n- [Все материалы раздела](${origin}/${sections[kind]})\n`
       + records.filter(r => r.kind === kind).map(r => `- [${line(r.data.title)}](${origin + pathFor(r)}): ${line(r.data.summary)}`).join('\n')).join('\n\n')

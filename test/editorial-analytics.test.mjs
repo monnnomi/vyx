@@ -8,7 +8,7 @@ import {createEditorialStore} from '../server/editorial-store.js';
 import {createEditorialHandler} from '../server/editorial.js';
 import {createStandaloneServer} from '../server/standalone.js';
 const source=await readFile(new URL('../public/ai-analytics.js',import.meta.url),'utf8');
-function browser({saved,enabled=true,path='/guides/public-guide',article=true,query='PRIVATE-QUERY',searchForm=['/search','/guides','/reviews','/tools'].includes(path)||path.startsWith('/categories/')}={}){
+function browser({saved,enabled=true,path='/guides/public-guide',article=true,query='PRIVATE-QUERY',searchForm=['/search','/guides','/reviews','/news','/tools'].includes(path)||path.startsWith('/categories/')}={}){
  const nodes=new Map(),scripts=[],events={},documentEvents={},timers=[];
  const storage=new Map(saved?[['vyx-analytics-consent-v1',saved]]:[]);
  const location=new URL('https://joinvyx.com'+path+'?code=AUTH-SECRET#PRIVATE-FRAGMENT');
@@ -61,7 +61,7 @@ test('search does not export query text; article reading needs visible time and 
  b.tick(20);for(const goals of Object.values(b.goals('article_read')))assert.equal(goals.length,1);
 });
 test('submitted searches in every catalogue and category reach both counters once without exporting the query',()=>{
- for(const path of ['/search','/guides','/reviews','/tools','/categories/coding']){
+ for(const path of ['/search','/guides','/reviews','/news','/tools','/categories/coding']){
   const b=browser({saved:'granted',path,article:false});
   for(const goals of Object.values(b.goals('content_search')))assert.equal(goals.length,0);
   b.ready();b.choose('granted');
@@ -86,7 +86,7 @@ test('SEO metadata is unique, empty sections wait for content, schemas and conse
  t.after(async()=>{await new Promise(r=>server.close(r));store.close();await rm(root,{recursive:true,force:true});if(previous===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=previous;});
  const base='http://127.0.0.1:'+server.address().port;
  const get=async path=>{const r=await fetch(base+path);return {response:r,html:await r.text()};};
- for(const path of ['/reviews','/guides','/tools']){const {html}=await get(path);assert.match(html,/noindex,follow/);assert.match(html,/id="vyx-analytics-config"/);assert.match(html,/ai-analytics\.js/);}
+ for(const path of ['/reviews','/guides','/news','/tools']){const {html}=await get(path);assert.match(html,/noindex,follow/);assert.match(html,/id="vyx-analytics-config"/);assert.match(html,/ai-analytics\.js/);}
  const before=(await get('/sitemap.xml')).html;assert.doesNotMatch(before,/<loc>[^<]+\/(?:guides|reviews|tools)<\/loc>/);
  const category=store.all().find(r=>r.slug==='coding');
  store.save({kind:'guide',slug:'real-guide',status:'published',data:{title:'Как использовать Codex',author:'VYX',summary:'Практика с Codex',body:'## Начало\nПример',categories:[category.id]}});

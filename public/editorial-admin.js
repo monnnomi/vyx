@@ -16,6 +16,7 @@
     );
   const names = {
     review: "Обзоры",
+    news: "Новости",
     guide: "Гайды",
     tool: "Инструменты",
     partner: "Партнёры",
@@ -84,8 +85,8 @@
       )}</select><small>Можно выбрать несколько записей.</small></label>`;
   function render() {
     const entries = records.filter((r) => r.kind === kind),
-      articles = records.filter((r) => ["guide", "review"].includes(r.kind));
-    const publication = ["guide", "review"].includes(kind),
+      articles = records.filter((r) => ["guide", "review", "news"].includes(r.kind));
+    const publication = ["guide", "review", "news"].includes(kind),
       d = selected?.data || {};
     root.innerHTML = `<div class="stats"><div>Публикации<strong>${articles.filter((r) => r.status === "published" || (r.status === "scheduled" && new Date(r.publishedAt) <= new Date())).length}</strong></div><div>Черновики<strong>${articles.filter((r) => r.status === "draft").length}</strong></div><div>На проверке<strong>${articles.filter((r) => r.status === "review").length}</strong></div><div>Партнёрские переходы<strong>${stats.reduce((n, r) => n + r.count, 0)}</strong></div></div><nav class="editor-nav" aria-label="Разделы редакции">${Object.entries(
       names,
@@ -96,7 +97,7 @@
       )
       .join(
         "",
-      )}</nav><p class="editor-notice" role="status"></p><div class="editor-grid"><aside><button class="button primary" data-new>Создать запись</button><input id="record-search" type="search" placeholder="Поиск записей" aria-label="Поиск записей" style="width:100%;margin:12px 0"><div class="record-list">${entries.map((r) => `<button data-record="${r.id}" data-title="${e(r.data.title.toLowerCase())}" aria-pressed="${r.id === selected?.id}">${e(r.data.title)}<small>${labels[r.status]} · v${r.version}</small></button>`).join("") || '<p class="muted">Записей пока нет.</p>'}</div></aside><form class="editor-form" id="record-form"><h2>${selected ? "Редактировать" : "Создать"} · ${names[kind]}</h2><p class="muted" style="margin:12px 0 25px">${selected ? "Версия " + selected.version : "Новая запись будет сохранена как черновик."}</p><div class="editor-fields">${field("title", "Название")}${field("slug", "Адрес страницы", { value: selected?.slug || "", help: "Латинские буквы, цифры и дефисы." })}<label>Статус<select name="status">${Object.entries(
+      )}</nav><p class="editor-notice" role="status"></p><div class="editor-grid"><aside><button class="button primary" data-new>Создать запись</button><input id="record-search" type="search" placeholder="Поиск записей" aria-label="Поиск записей" style="width:100%;margin:12px 0"><div class="record-list">${entries.map((r) => `<button data-record="${r.id}" data-title="${e(r.data.title.toLowerCase())}" aria-pressed="${r.id === selected?.id}">${e(r.data.title)}<small>${labels[r.status]} · v${r.version}</small></button>`).join("") || '<p class="muted">Записей пока нет.</p>'}</div></aside><form class="editor-form" id="record-form"><h2>${selected ? "Редактировать" : "Создать"} · ${names[kind]}</h2><p class="muted" style="margin:12px 0 25px">${selected ? "Версия " + selected.version : "Новая запись будет сохранена как черновик."}</p><div class="editor-fields">${field("title", "Название")}${field("slug", "Адрес страницы", { value: selected?.slug || "", help: kind === "news" ? "Можно оставить пустым: адрес создастся из заголовка." : "Латинские буквы, цифры и дефисы." })}<label>Статус<select name="status">${Object.entries(
       labels,
     )
       .map(
@@ -105,15 +106,16 @@
       )
       .join(
         "",
-      )}</select></label>${field("publishedAt", "Дата публикации", { type: "datetime-local", value: selected?.publishedAt ? localDate(selected.publishedAt) : "", help: "Дата и время в часовом поясе вашего устройства." })}${field("summary", "Краткое описание", { type: "textarea", full: true })}
-  ${publication || kind === "tool" ? `${field("author", "Автор")}${field("cover", "URL обложки", { help: "Можно загрузить файл ниже." })}${field("coverAlt", "Описание обложки для доступности")}${check("featured", "Рекомендовать на главной")}` : ""}
+      )}</select></label>${field("publishedAt", "Дата публикации", { type: "datetime-local", value: selected?.publishedAt ? localDate(selected.publishedAt) : "", help: "Дата и время в часовом поясе вашего устройства." })}${field("summary", "Краткое описание", { type: "textarea", full: true, help: kind === "news" ? "Можно оставить пустым: описание будет взято из текста новости." : "" })}
+  ${publication || kind === "tool" ? `${field("author", "Автор", {value: d.author || (kind === "news" ? "VYX" : "")})}${field("cover", "URL обложки", { help: "Можно загрузить файл ниже." })}${field("coverAlt", "Описание обложки для доступности")}${check("featured", "Рекомендовать на главной")}` : ""}
   ${kind === "guide" ? `${field("difficulty", "Уровень сложности")}${field("duration", "Время выполнения")}${field("requirements", "Что понадобится", { type: "textarea", full: true })}` : ""}
-  ${publication || kind === "tool" ? `${relation("categories", "Категории", ["category"])}${relation("tags", "Теги", ["tag"])}${relation("partners", "Партнёрские программы", ["partner"])}${relation("tools", "Необходимые инструменты / альтернативы", ["tool"])}${relation("related", "Связанные материалы", ["review", "guide", "tool"])}` : ""}
+  ${publication || kind === "tool" ? `${relation("categories", "Категории", ["category"])}${relation("tags", "Теги", ["tag"])}${relation("partners", "Партнёрские программы", ["partner"])}${relation("tools", "Необходимые инструменты / альтернативы", ["tool"])}${relation("related", "Связанные материалы", ["review", "guide", "news", "tool"])}` : ""}
+  ${kind === "news" ? field("officialURL", "Ссылка на источник (необязательно)") : ""}
   ${kind === "tool" || kind === "partner" ? `${field("logo", "URL логотипа")}${field("officialURL", "Официальный HTTPS-сайт")}` : ""}
   ${kind === "tool" ? `${field("toolType", "Тип инструмента")}${check("freePlan", "Есть бесплатный тариф")}${check("api", "Есть API")}${field("price", "Стоимость и дата проверки")}` : ""}
   ${kind === "partner" ? `${field("referralURL", "Реферальный HTTPS-адрес")}${field("offer", "Предложение", { type: "textarea", full: true })}${field("promo", "Промокод")}${check("active", "Программа активна")}${field("terms", "Условия и ограничения", { type: "textarea", full: true })}` : ""}
   ${["category", "tag"].includes(kind) ? field("order", "Порядок", { type: "number" }) : ""}
-  ${kind === "settings" ? `${field("heroTitle", "Заголовок главной", { full: true })}${field("heroSubtitle", "Подзаголовок главной", { type: "textarea", full: true })}${field("menu", "Навигация", { type: "textarea", full: true, help: "По одному пункту на строку: Обзоры|/reviews. Допустимые адреса: /reviews, /guides, /tools, /search, /about. Пустое поле восстанавливает меню по умолчанию." })}${field("email", "Контактный email", { type: "email" })}${field("socialURL", "Социальный канал (HTTPS)")}` : ""}</div>
+  ${kind === "settings" ? `${field("heroTitle", "Заголовок главной", { full: true })}${field("heroSubtitle", "Подзаголовок главной", { type: "textarea", full: true })}${field("menu", "Навигация", { type: "textarea", full: true, help: "По одному пункту на строку: Обзоры|/reviews. Допустимые адреса: /news, /reviews, /guides, /tools, /search, /about. Пустое поле восстанавливает меню по умолчанию." })}${field("email", "Контактный email", { type: "email" })}${field("socialURL", "Социальный канал (HTTPS)")}` : ""}</div>
   ${
     publication || kind === "tool"
       ? `<label class="upload-label">Обложка, логотип, скриншот или видео<input type="file" id="editor-upload" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm"><small>Изображения до 10 МБ, видео до 50 МБ. Загруженный URL можно вставить в нужное поле.</small></label><p id="upload-result" role="status"></p><div class="markdown-tools" aria-label="Вставить блок">${[
@@ -133,11 +135,11 @@
           )
           .join(
             "",
-          )}</div>${field("body", "Текст · Markdown", { type: "textarea", full: true, help: "HTML отображается как текст. Для партнёрского блока используйте [partner:адрес-программы]." })}<details><summary>Дополнительные поля обзора</summary><div class="editor-fields">${field("features", "Возможности (по одной на строку)", { type: "textarea" })}${field("useCases", "Сценарии применения", { type: "textarea" })}${field("pros", "Преимущества", { type: "textarea" })}${field("cons", "Ограничения", { type: "textarea" })}${kind !== "tool" ? field("price", "Стоимость и дата актуальности") : ""}${field("conclusion", "Заключение", { type: "textarea", full: true })}</div></details>`
+          )}</div>${field("body", "Текст · Markdown", { type: "textarea", full: true, help: "HTML отображается как текст. Для партнёрского блока используйте [partner:адрес-программы]." })}${kind !== "news" ? `<details><summary>Дополнительные поля обзора</summary><div class="editor-fields">${field("features", "Возможности (по одной на строку)", { type: "textarea" })}${field("useCases", "Сценарии применения", { type: "textarea" })}${field("pros", "Преимущества", { type: "textarea" })}${field("cons", "Ограничения", { type: "textarea" })}${kind !== "tool" ? field("price", "Стоимость и дата актуальности") : ""}${field("conclusion", "Заключение", { type: "textarea", full: true })}</div></details>` : ""}`
       : ""
   }
-  <details><summary>SEO и языковые версии</summary><div class="editor-fields">${field("seoTitle", "SEO title")}${field("seoDescription", "SEO description", { type: "textarea" })}${publication || kind === "tool" ? relation("translations", "Связанные переводы", ["review", "guide", "tool"]) : ""}</div><p class="muted">Основной язык — русский. Другие языки публикуются после подготовки полноценной версии.</p></details>
-  <div class="editor-actions"><button class="button primary" type="submit">Сохранить</button>${publication || kind === "tool" ? '<button class="button secondary" type="button" data-preview>Предпросмотр материала</button>' : ""}${selected && ["guide", "review", "tool", "category"].includes(kind) ? `<a class="text-link" href="/${{ guide: "guides", review: "reviews", tool: "tools", category: "categories" }[kind]}/${selected.slug}" target="_blank" rel="noopener">Открыть опубликованную страницу</a>` : ""}</div><div class="editor-preview article-content" hidden></div></form></div>${
+  <details><summary>SEO и языковые версии</summary><div class="editor-fields">${field("seoTitle", "SEO title")}${field("seoDescription", "SEO description", { type: "textarea" })}${publication || kind === "tool" ? relation("translations", "Связанные переводы", ["review", "guide", "news", "tool"]) : ""}</div><p class="muted">Основной язык — русский. Другие языки публикуются после подготовки полноценной версии.</p></details>
+  <div class="editor-actions"><button class="button primary" type="submit">Сохранить</button>${publication || kind === "tool" ? '<button class="button secondary" type="button" data-preview>Предпросмотр материала</button>' : ""}${selected && ["guide", "review", "news", "tool", "category"].includes(kind) ? `<a class="text-link" href="/${{ guide: "guides", review: "reviews", news: "news", tool: "tools", category: "categories" }[kind]}/${selected.slug}" target="_blank" rel="noopener">Открыть опубликованную страницу</a>` : ""}</div><div class="editor-preview article-content" hidden></div></form></div>${
     kind === "partner"
       ? `<section class="section"><h2>Переходы по дням и материалам</h2><p class="muted">Счётчики ограничены по частоте запросов. Это агрегированные переходы, а не число уникальных покупателей.</p><div class="table-scroll"><table><thead><tr><th>Дата</th><th>Программа</th><th>Источник</th><th>Переходы</th></tr></thead><tbody>${stats
           .slice(0, 100)
@@ -191,11 +193,20 @@
     for (const key of ["featured", "active", "freePlan", "api"])
       if (form.elements.namedItem(key)) data[key] = values.get(key) === "on";
     if (form.elements.order) data.order = Number(values.get("order") || 0);
+    let slug = String(values.get("slug") || "").trim();
+    if (kind === "news" && !slug) {
+      const letters = Object.fromEntries("а:a б:b в:v г:g д:d е:e ё:yo ж:zh з:z и:i й:y к:k л:l м:m н:n о:o п:p р:r с:s т:t у:u ф:f х:kh ц:ts ч:ch ш:sh щ:shch ъ: ы:y ь: э:e ю:yu я:ya".split(" ").map(pair => pair.split(":")));
+      const stem = String(data.title || "").toLowerCase().replace(/[а-яё]/g, c => letters[c]).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").slice(0, 80).replace(/^-|-$/g, "") || "news";
+      slug = stem;
+      let suffix = 2;
+      while (records.some(r => r.kind === "news" && r.slug === slug)) slug = stem + "-" + suffix++;
+      form.elements.namedItem("slug").value = slug;
+    }
     return {
       id: selected?.id,
       version: selected?.version,
       kind,
-      slug: values.get("slug"),
+      slug,
       status: values.get("status"),
       publishedAt: values.get("publishedAt")
         ? new Date(values.get("publishedAt")).toISOString()

@@ -6,6 +6,7 @@ import { fail } from "./http.js";
 
 export const kinds = [
   "review",
+  "news",
   "guide",
   "tool",
   "partner",
@@ -15,6 +16,7 @@ export const kinds = [
 ];
 export const sections = {
   review: "reviews",
+  news: "news",
   guide: "guides",
   tool: "tools",
   category: "categories",
@@ -135,6 +137,15 @@ export function validateRecord(input) {
     socialURL: safeURL(d.socialURL, { local: false }),
     demo: !!d.demo,
   };
+  if (input.kind === "news" && !data.summary) {
+    data.summary = data.body
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/https?:\/\/\S+/g, "")
+      .replace(/[#*`>|]/g, "")
+      .replace(/\s+/g, " ")
+      .trim().slice(0, 220);
+  }
   if (!/^[a-z]{2}(?:-[A-Z]{2})?$/.test(data.locale))
     fail(400, "Некорректный язык материала.");
   if (
@@ -143,7 +154,7 @@ export function validateRecord(input) {
       const [label, path, ...rest] = line.split("|");
       return (
         !label?.trim() ||
-        !["/reviews", "/guides", "/tools", "/search", "/about"].includes(
+        !["/news", "/reviews", "/guides", "/tools", "/search", "/about"].includes(
           path?.trim(),
         ) ||
         rest.length
@@ -152,7 +163,7 @@ export function validateRecord(input) {
   )
     fail(
       400,
-      "Меню задаётся строками Название|/адрес. Допустимы /reviews, /guides, /tools, /search, /about.",
+      "Меню задаётся строками Название|/адрес. Допустимы /news, /reviews, /guides, /tools, /search, /about.",
     );
   if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email))
     fail(400, "Проверьте контактный email.");
@@ -171,9 +182,9 @@ export function validateRecord(input) {
   )
     fail(400, "Выберите будущую дату публикации.");
   if (
-    ["review", "guide"].includes(input.kind) &&
+    ["review", "guide", "news"].includes(input.kind) &&
     ["published", "scheduled"].includes(status) &&
-    (!summary || !data.body || !data.author)
+    (!data.summary || !data.body || !data.author)
   )
     fail(400, "Для публикации нужны описание, текст и автор.");
   return { kind: input.kind, slug, status, data, publishedAt };

@@ -12,7 +12,7 @@ export const aiStaticFiles = [
  '/assets/vyx-apple-touch-v1.png',
 ];
 export const isAIStaticFile = path => aiStaticFiles.includes(path);
-const retiredPage = /^\/(?:archive|archive-admin|topics|forum|feed|rooms|chats|messages|profile|settings|tasks|quests|tournament|giveaways|news|wallet|tokens|nft|drops|members|referrals|activity|notifications|leaderboard|blog|blogs|farming)(?:\/|$)/i;
+const retiredPage = /^\/(?:archive|archive-admin|topics|forum|feed|rooms|chats|messages|profile|settings|tasks|quests|tournament|giveaways|wallet|tokens|nft|drops|members|referrals|activity|notifications|leaderboard|blog|blogs|farming)(?:\/|$)/i;
 const retiredAPI = /^\/api\/(?:vyx|admin|presence|media|farm|farm-cron|news|news-cron)(?:\/|$)/i;
 const oldQuery = ['topic','post','room','dm','ref'];
 

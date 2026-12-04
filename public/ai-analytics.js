@@ -27,7 +27,7 @@
  function track(name,parameters={}){
   if(choice!=='granted'||!allowed.has(name))return;
   const data={content_group:group()};
-  if(name==='content_search')data.result_count=document.querySelectorAll('.content-card').length;
+  if(name==='content_search')data.result_count=document.querySelectorAll('.content-card, .news-card').length;
   if(name==='tool_visit'&&typeof parameters.destination==='string'&&/^[a-z0-9.-]+$/.test(parameters.destination))data.destination=parameters.destination;
   for(const vendor of ['google','yandex']){
    const event={name,data};

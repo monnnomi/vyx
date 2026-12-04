@@ -52,8 +52,8 @@ for(const path of ['/search','/tools?sort=title','/editor']) {
   const response=await request(path);assert.equal(response.status,200);
   assert.match(await response.text(),/name="robots" content="noindex,follow"/);
 }
-for(const path of ['/topics','/archive','/news'])assert.equal((await request(path,'HEAD')).status,410,`${path}: old community must remain retired`);
+for(const path of ['/topics','/archive'])assert.equal((await request(path,'HEAD')).status,410,`${path}: old community must remain retired`);
 const robots=await request('/robots.txt');assert.equal(robots.status,200);assert((await robots.text()).includes(origin+'/sitemap.xml'));
 const llms=await request('/llms.txt');assert.equal(llms.status,200);const ai=await llms.text();
-for(const url of urls.filter(u=>/\/(guides|reviews|tools)\/[^/?]+$/.test(u)))assert(ai.includes(url),'Missing publication in llms.txt');
+for(const url of urls.filter(u=>/\/(news|guides|reviews|tools)\/[^/?]+$/.test(u)))assert(ai.includes(url),'Missing publication in llms.txt');
 console.log(JSON.stringify({ok:true,indexablePages:pages.length,internalLinksAndAssets:links.size,pages},null,2));

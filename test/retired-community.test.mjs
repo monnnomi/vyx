@@ -34,7 +34,7 @@ test('old pages, APIs and assets cannot reopen the community; AI content and edi
  for(const [path,destination] of [['/?topic=old','/'],['/?post=old','/'],['/?ref=old','/'],['/index.html','/'],['/privacy.html','/privacy'],['/admin.html','/editor'],['/archive-admin','/editor']]){
   const res=await fetch(base+path,{redirect:'manual'});assert.equal(res.status,301,path);assert.equal(res.headers.get('location'),destination);
  }
- for(const path of ['/','/reviews','/guides','/tools','/about','/privacy','/editor','/guides/current-ai-guide','/ai-platform.css','/ai-platform.js','/editorial-admin.js','/ai-mark.svg','/app.webmanifest','/assets/fonts/inter-variable.woff2','/google10a07c11a19a5a40.html','/yandex_44468441bed00f29.html']){
+ for(const path of ['/','/news','/reviews','/guides','/tools','/about','/privacy','/editor','/guides/current-ai-guide','/ai-platform.css','/ai-platform.js','/editorial-admin.js','/ai-mark.svg','/app.webmanifest','/assets/fonts/inter-variable.woff2','/google10a07c11a19a5a40.html','/yandex_44468441bed00f29.html']){
   const res=await fetch(base+path);assert.equal(res.status,200,path);await res.arrayBuffer();
  }
  for(const path of ['/assets/jvyx-token-256.png','/assets/halloween-hero.webp','/assets/interface-ru/index.html']){

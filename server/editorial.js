@@ -45,6 +45,7 @@ export function editorialHandler(req, res) {
 editorialHandler.notFound = (req, res) => instance.notFound(req, res);
 const routeKinds = {
   reviews: "review",
+  news: "news",
   guides: "guide",
   tools: "tool",
   categories: "category",
@@ -143,8 +144,8 @@ export function createEditorialHandler({
       path = url.pathname;
     const trimmed = path.replace(/\/+$/, "");
     if (path !== trimmed && trimmed && ["GET", "HEAD"].includes(req.method) &&
-      (/^\/(reviews|guides|tools|categories)\/[^/]+$/.test(trimmed) ||
-       ["/reviews", "/guides", "/tools", "/search", "/about", "/privacy", "/terms", "/disclosure"].includes(trimmed))) {
+      (/^\/(news|reviews|guides|tools|categories)\/[^/]+$/.test(trimmed) ||
+       ["/news", "/reviews", "/guides", "/tools", "/search", "/about", "/privacy", "/terms", "/disclosure"].includes(trimmed))) {
       move(res, trimmed + url.search);
       return true;
     }
@@ -152,6 +153,7 @@ export function createEditorialHandler({
       ![
         "/",
         "/index.html",
+        "/news",
         "/reviews",
         "/guides",
         "/tools",
@@ -167,7 +169,7 @@ export function createEditorialHandler({
         "/api/editorial",
         "/llms.txt",
       ].includes(path) &&
-      !/^\/(reviews|guides|tools|categories)\/[^/]+$/.test(path) &&
+      !/^\/(news|reviews|guides|tools|categories)\/[^/]+$/.test(path) &&
       !path.startsWith("/go/") &&
       !path.startsWith("/editorial-media/")
     )
@@ -262,8 +264,8 @@ export function createEditorialHandler({
           ["tags", ["tag"]],
           ["partners", ["partner"]],
           ["tools", ["tool"]],
-          ["related", ["review", "guide", "tool"]],
-          ["translations", ["review", "guide", "tool"]],
+          ["related", ["review", "guide", "news", "tool"]],
+          ["translations", ["review", "guide", "news", "tool"]],
         ]) {
           if (
             d[field] !== undefined &&
@@ -398,7 +400,7 @@ export function createEditorialHandler({
       }
       if (path === "/feed.xml") {
         const articles = records
-          .filter((r) => ["guide", "review"].includes(r.kind))
+          .filter((r) => ["guide", "review", "news"].includes(r.kind))
           .slice(0, 30);
         respond(
           req,
@@ -475,7 +477,7 @@ export function createEditorialHandler({
         return true;
       }
       const match = path.match(
-        /^\/(reviews|guides|tools|categories)\/([^/]+)$/,
+        /^\/(news|reviews|guides|tools|categories)\/([^/]+)$/,
       );
       const listingOptions = () => {
         const page = Number(url.searchParams.get("page") || 1);
@@ -551,6 +553,10 @@ export function createEditorialHandler({
       }
       const kind = routeKinds[path.slice(1)],
         titles = {
+          "/news": [
+            "Новости нейросетей",
+            "Коротко о новых моделях, обновлениях нейросетей и событиях в мире искусственного интеллекта.",
+          ],
           "/reviews": [
             "Обзоры нейросетей",
             "Обзоры нейросетей и AI-сервисов: возможности, ограничения, тарифы и сценарии применения. Разбираемся, какой инструмент подходит под вашу задачу.",
@@ -562,7 +568,7 @@ export function createEditorialHandler({
           "/tools": ["Инструменты и сервисы для нейросетей", "Сервисы для работы с нейросетями: подписки и аккаунты ChatGPT, Claude и Gemini, VPN и прокси. Рекомендации VYX, пробный доступ и промокоды."],
           "/search": [
             "Поиск по VYX",
-            "Найдите обзоры, гайды и AI-инструменты.",
+            "Найдите новости, обзоры, гайды и AI-инструменты.",
           ],
         };
       const [title, summary] = titles[path];

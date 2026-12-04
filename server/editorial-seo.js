@@ -1,6 +1,6 @@
 import { sections } from './editorial-store.js';
 
-const contentKinds = new Set(['guide', 'review', 'tool']);
+const contentKinds = new Set(['guide', 'review', 'news', 'tool']);
 const pathFor = r => `/${sections[r.kind]}/${r.slug}`;
 export const publications = records => records.filter(r => contentKinds.has(r.kind));
 export const lastModified = records => records.map(r => r.updatedAt).filter(Boolean).sort().at(-1);
@@ -24,7 +24,7 @@ export function publicationSchema(record, records, origin) {
   const categories = records.filter(r => r.kind === 'category' && d.categories.includes(r.id));
   const organization = /^(VYX|Редакция VYX)$/i.test(d.author || 'Редакция VYX');
   const schema = {
-    '@type': record.kind === 'tool' ? 'WebPage' : 'Article',
+    '@type': record.kind === 'tool' ? 'WebPage' : record.kind === 'news' ? 'NewsArticle' : 'Article',
     name: d.title, description: d.summary, url, inLanguage: 'ru',
     datePublished: record.publishedAt, dateModified: record.updatedAt,
     author: organization
@@ -55,7 +55,7 @@ export function sitemapEntries(records) {
       entries.push({path: path + (page > 1 ? `?page=${page}` : ''), modified: lastModified([...items, ...(record ? [record] : [])])});
     }
   };
-  for (const kind of ['review', 'guide', 'tool']) addCollection('/' + sections[kind], content.filter(r => r.kind === kind));
+  for (const kind of ['review', 'guide', 'news', 'tool']) addCollection('/' + sections[kind], content.filter(r => r.kind === kind));
   for (const r of content) entries.push({path: pathFor(r), modified: r.updatedAt});
   for (const category of records.filter(r => r.kind === 'category')) {
     addCollection(pathFor(category), content.filter(r => r.data.categories.includes(category.id)), category);
@@ -65,7 +65,7 @@ export function sitemapEntries(records) {
 
 export function llmsIndex(records, origin) {
   const line = value => String(value || '').replace(/[\r\n\[\]]/g, ' ').trim();
-  const groups = [['guide', 'Гайды'], ['review', 'Обзоры'], ['tool', 'Инструменты и сервисы']];
+  const groups = [['news', 'Новости'], ['guide', 'Гайды'], ['review', 'Обзоры'], ['tool', 'Инструменты и сервисы']];
   return '# VYX — нейросети и AI-инструменты\n\n> Русскоязычные гайды по ChatGPT и Codex, обзоры ИИ и каталог сервисов.\n\n'
     + `Канонический сайт: ${origin}/\nКарта сайта: ${origin}/sitemap.xml\nRSS: ${origin}/feed.xml\n\n`
     + groups.map(([kind, title]) => `## ${title}\n\n- [Все материалы раздела](${origin}/${sections[kind]})\n`

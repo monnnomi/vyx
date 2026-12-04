@@ -19,6 +19,7 @@ chown -R root:vyx "$new"
 chmod -R g-w "$new"
 chmod -R g+rX "$new"
 node --env-file=/etc/vyx/vyx.env scripts/check-x-config.mjs
+node --env-file=/etc/vyx/vyx.env scripts/check-runtime.mjs
 ln -s "$new" /opt/vyx/current.next
 mv -Tf /opt/vyx/current.next /opt/vyx/current
 systemctl restart vyx
@@ -34,7 +35,7 @@ for attempt in 1 2 3 4 5 6 7 8 9 10; do
     curl -fsS -o /dev/null http://127.0.0.1:4173/sitemap.xml &&
     [ "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:4173/topics)" = 410 ] &&
     [ "$(curl -sS -o /dev/null -w '%{http_code}' 'http://127.0.0.1:4173/api/vyx?action=topics')" = 410 ]; then
-  if sh scripts/retire-community.sh; then
+  if sh scripts/retire-community.sh && sh scripts/install-runtime-checks.sh; then
    echo 'VYX AI release is healthy; community routes and workers are retired'; exit 0
   fi
  fi

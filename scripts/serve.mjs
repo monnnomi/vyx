@@ -1,5 +1,7 @@
+import {assertDatabaseLocation} from '../server/database-config.js';
 process.env.VYX_RUNTIME='node';process.env.NODE_ENV='production';
 if(!process.env.PUBLIC_APP_URL||!process.env.DATABASE_URL||!process.env.VYX_APP_SECRET)throw Error('Missing production settings');
+assertDatabaseLocation();
 const {createStandaloneServer}=await import('../server/standalone.js');
 const {drainBackground}=await import('../server/background.js');
 const server=createStandaloneServer();

@@ -8,7 +8,7 @@ const result=spawnSync('tar',[
  '--exclude=server/generated-interface-ru',
  '-czf',resolve(process.argv[2]),
  ...aiStaticFiles.map(path=>'public'+path),
- 'api/auth','server','scripts','locales','package.json','package-lock.json','analytics-settings.json','vercel.json',
+ 'api/auth','server','scripts','deploy/zomro','locales','package.json','package-lock.json','analytics-settings.json','vercel.json',
 ],{stdio:'inherit',env:{...process.env,COPYFILE_DISABLE:'1'}});
 if(result.error)throw result.error;
 process.exitCode=result.status??1;

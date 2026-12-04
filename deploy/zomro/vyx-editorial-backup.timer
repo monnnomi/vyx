@@ -1,0 +1,7 @@
+[Unit]
+Description=Back up VYX articles independently of authentication PostgreSQL
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+Persistent=true
+[Install]
+WantedBy=timers.target

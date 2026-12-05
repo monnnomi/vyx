@@ -56,3 +56,7 @@
 Доступность страницы роботу, приём sitemap или IndexNow не доказывают индексацию и не гарантируют позиции. Текущие результаты поиска проверяются отдельно в Search Console и Яндекс Вебмастере.
 
 Официальные рекомендации: [Google SEO Starter Guide](https://developers.google.com/search/docs/fundamentals/seo-starter-guide), [пагинация](https://developers.google.com/search/docs/specialty/ecommerce/pagination-and-incremental-page-loading), [sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap), [заголовки и описания Яндекса](https://yandex.ru/support/webmaster/ru/search-results/title-and-description.html).
+
+## API-доступ
+
+`/api-access` отвечает на отдельную коммерческую задачу: API-токены и подключение моделей к приложениям. До запуска продаж — `noindex,follow`, без sitemap и llms.txt. После добавления полного активного опубликованного тарифа — собственные title/description, canonical и WebPage; данные предложения не выдумываются, фиктивные цены/рейтинги/Offer не генерируются. Варианты с параметрами не индексируются. Новости об API остаются редакционными публикациями и не заменяют страницу подключения.

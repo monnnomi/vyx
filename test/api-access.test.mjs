@@ -1,0 +1,44 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createEditorialStore} from '../server/editorial-store.js';
+import {createEditorialHandler} from '../server/editorial.js';
+import {createStandaloneServer} from '../server/standalone.js';
+import {fail} from '../server/http.js';
+
+const draft = {kind:'api-plan',slug:'test-api-plan',status:'draft',data:{title:'Тестовый API-тариф',summary:'Условия тестового подключения'}};
+const complete = {...draft,status:'published',data:{...draft.data,apiModel:'Тестовая модель',apiBillingMode:'balance',price:'500 ₽',apiPriceUnit:'Пополнение на 500 ₽',apiDelivery:'Выдача по инструкции после оформления. Поддержка на странице заказа.',terms:'Тестовые условия: лимиты и возвраты указаны при оформлении.',officialURL:'https://example.test/checkout',active:true}};
+
+test('API storefront safely opens sales only for complete published offers and keeps drafts out of public content and SEO', async t => {
+ const directory=await mkdtemp(join(tmpdir(),'vyx-api-storefront-'));
+ const store=createEditorialStore(directory);
+ const editorial=createEditorialHandler({directory,store,authenticate:async req=>{if(req.headers.cookie!=='editor=yes')fail(401,'Войдите');return {id:'owner'};}});
+ const server=createStandaloneServer({editorial,handlers:{}});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const base=`http://127.0.0.1:${server.address().port}`,previous=process.env.PUBLIC_APP_URL;process.env.PUBLIC_APP_URL=base;
+ t.after(async()=>{await new Promise(r=>server.close(r));store.close();await rm(directory,{recursive:true,force:true});if(previous===undefined)delete process.env.PUBLIC_APP_URL;else process.env.PUBLIC_APP_URL=previous;});
+ const get=async path=>{const response=await fetch(base+path);return {response,html:await response.text()};};
+ const post=(record,cookie='editor=yes',origin=base)=>fetch(base+'/api/editorial',{method:'POST',headers:{cookie,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({action:'save',record})});
+ const pending=await get('/api-access');assert.equal(pending.response.status,200);assert.match(pending.html,/Готовим запуск/);assert.match(pending.html,/Продажи пока не открыты/);assert.match(pending.html,/noindex,follow/);assert.doesNotMatch(pending.html,/Перейти к оформлению|example.test/);
+ assert.equal((pending.html.match(/<h1>/g)||[]).length,1);assert.match(pending.html,new RegExp('rel="canonical" href="'+base+'/api-access"'));assert.match(pending.html,/href="\/api-access" aria-current="page"/);
+ for(const path of ['/sitemap.xml','/feed.xml','/llms.txt'])assert.doesNotMatch((await get(path)).html,/\/api-access|test-api-plan/);
+ assert.equal((await post(draft,'')).status,401);assert.equal((await post(draft,'editor=yes','https://evil.test')).status,403);
+ for(const key of ['apiModel','price','apiPriceUnit','apiDelivery','terms','officialURL'])assert.equal((await post({...complete,data:{...complete.data,[key]:''}})).status,400,key);
+ assert.equal((await post({...complete,data:{...complete.data,officialURL:'javascript:alert(1)'}})).status,400);
+ assert.equal((await post({...complete,data:{...complete.data,apiBillingMode:'fake-mode'}})).status,400);
+ const created=await post({...draft,data:{...draft.data,summary:'PRIVATE-DRAFT-SUMMARY'}});assert.equal(created.status,200);let record=(await created.json()).record;
+ for(const path of ['/api-access','/search','/feed.xml','/sitemap.xml','/llms.txt'])assert.doesNotMatch((await get(path)).html,/PRIVATE-DRAFT-SUMMARY/);
+ let result=await post({...record,status:'published',data:complete.data});assert.equal(result.status,200);record=(await result.json()).record;
+ const live=await get('/api-access');assert.match(live.html,/href="https:\/\/example.test\/checkout" rel="noopener noreferrer">Перейти к оформлению/);assert.match(live.html,/Пополнение баланса/);assert.match(live.html,/500 ₽/);assert.doesNotMatch(live.html,/noindex|Готовим запуск/);
+ assert.match((await get('/sitemap.xml')).html,/\/api-access<\/loc>/);assert.match((await get('/llms.txt')).html,/\/api-access/);
+ assert.doesNotMatch((await get('/feed.xml')).html,/test-api-plan|Тестовый API-тариф/);
+ const graph=JSON.parse(live.html.match(/type="application\/ld\+json">(.*?)<\/script>/s)[1])['@graph'];assert.equal(graph[0]['@type'],'WebPage');assert(!graph.some(n=>n.offers||n.aggregateRating));
+ assert.match((await get('/api-access?utm_source=test')).html,/noindex,follow/);
+ const redirect=await fetch(base+'/api-access/',{redirect:'manual'});assert.equal(redirect.status,301);assert.equal(redirect.headers.get('location'),'/api-access');
+ const hidden=store.save({...record,data:{...record.data,active:false}});assert.match((await get('/api-access')).html,/Продажи пока не открыты/);assert.doesNotMatch((await get('/sitemap.xml')).html,/\/api-access/);
+ store.save({...hidden,status:'scheduled',publishedAt:new Date(Date.now()+3600000).toISOString(),data:{...hidden.data,active:true}});assert.match((await get('/api-access')).html,/Продажи пока не открыты/);
+ const settings=store.all().find(r=>r.kind==='settings');store.save({...settings,data:{...settings.data,menu:'Новости|/news\nAPI-доступ|/api-access'}});assert.equal(((await get('/')).html.match(/href="\/api-access"/g)||[]).length,2);
+ for(const path of ['/topics','/tokens','/api/vyx'])assert.equal((await get(path)).response.status,410);
+});

@@ -1,4 +1,5 @@
 import { sections, safeURL } from './editorial-store.js';
+import {availableAPIPlans, apiAccessPath} from './api-access.js';
 
 const contentKinds = new Set(['guide', 'review', 'news', 'tool']);
 const pathFor = r => `/${sections[r.kind]}/${r.slug}`;
@@ -55,6 +56,8 @@ export function sitemapEntries(records) {
   const content = publications(records);
   const settings = records.filter(r => r.kind === 'settings');
   const entries = [{path: '/', modified: lastModified([...content, ...settings])}, {path: '/about'}];
+  const plans = availableAPIPlans(records);
+  if (plans.length) entries.push({path:apiAccessPath, modified:lastModified(plans)});
   const addCollection = (path, items, record) => {
     if (!items.length) return;
     for (let page = 1; page <= Math.ceil(items.length / 12); page++) {
@@ -76,5 +79,6 @@ export function llmsIndex(records, origin) {
     + `Канонический сайт: ${origin}/\nКарта сайта: ${origin}/sitemap.xml\nRSS: ${origin}/feed.xml\n\n`
     + groups.map(([kind, title]) => `## ${title}\n\n- [Все материалы раздела](${origin}/${sections[kind]})\n`
       + records.filter(r => r.kind === kind).map(r => `- [${line(r.data.title)}](${origin + pathFor(r)}): ${line(r.data.summary)}`).join('\n')).join('\n\n')
+    + (availableAPIPlans(records).length ? `\n\n## API-доступ\n\n- [Тарифы и подключение API](${origin}${apiAccessPath}): модели, стоимость и условия оформления.\n` : '')
     + `\n\n## О проекте\n\n- [О VYX](${origin}/about)\n- [Партнёрские ссылки](${origin}/disclosure)\n\nАвтор и даты указаны на страницах публикаций. Условия сторонних сервисов описаны в соответствующих материалах.\n`;
 }

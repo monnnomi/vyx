@@ -1383,3 +1383,64 @@ th {
 .home-news .page-heading { margin-bottom: 24px; }
 .home-news h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.15; }
 .news-more { margin-top: 24px; }
+
+/* API storefront: real offers are published separately in the editor. */
+.api-access-page { padding-bottom: 90px; }
+.api-hero { display:grid; grid-template-columns:1.15fr 1fr; gap:64px; align-items:center; padding:76px 0 64px; }
+.api-hero h1 { font-size:clamp(2.9rem,5.3vw,5.4rem); line-height:1.05; letter-spacing:-.06em; margin:22px 0; }
+.api-hero .lead { max-width:620px; font-size:1.125rem; color:var(--muted); }
+.api-launch-label { display:inline-block; padding:6px 12px; border:1px solid var(--line); border-radius:999px; font-size:.875rem; color:var(--accent); margin:16px 0 0; }
+.api-hero-actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:30px; }
+.api-blueprint { padding:34px; border:1px solid var(--line); border-radius:24px; background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 70%),var(--surface); }
+.api-blueprint-flow { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:34px 0; font-size:.875rem; }
+.api-blueprint-flow>span { text-align:center; }
+.api-blueprint-core { display:grid; place-items:center; width:112px; height:112px; flex-shrink:0; border-radius:28px; border:1px solid var(--accent); background:var(--panel); font-size:2rem; font-weight:650; letter-spacing:-.06em; box-shadow:0 0 48px color-mix(in srgb,var(--accent) 12%,transparent); }
+.api-token-legend { display:grid; grid-template-columns:1fr 1fr; gap:16px; border-block:1px solid var(--line); padding:22px 0; margin-bottom:22px; }
+.api-token-legend span { color:var(--accent); font-size:.875rem; }
+.api-token-legend p { margin:6px 0 0; font-size:.875rem; }
+.api-blueprint>.muted { font-size:.875rem; }
+.api-scenarios,.api-plans { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; }
+.api-scenarios article { padding:28px; border:1px solid var(--line); border-radius:20px; }
+.api-scenarios article>span { display:block; font-size:1.6rem; color:var(--accent); margin-bottom:28px; }
+.api-scenarios h3,.api-plan h3 { font-size:1.35rem; letter-spacing:-.035em; margin:0 0 12px; }
+.api-scenarios p { color:var(--muted); margin:0; }
+.api-coming-soon { display:flex; align-items:center; gap:34px; padding:42px; border:1px solid var(--line); border-radius:24px; background:var(--surface); }
+.api-coming-soon h3 { margin:0 0 12px; font-size:1.5rem; letter-spacing:-.04em; }
+.api-coming-soon p { margin:8px 0 0; max-width:650px; }
+.api-coming-symbol { font-size:2.4rem; letter-spacing:-.07em; color:var(--accent); white-space:nowrap; padding:26px; }
+.api-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:30px; list-style:none; margin:0; padding:0; counter-reset:api-step; }
+.api-steps li { padding-top:24px; border-top:1px solid var(--line); }
+.api-steps h3 { font-size:1.2rem; margin:0 0 12px; }
+.api-steps p { margin:0; color:var(--muted); }
+.api-faq { max-width:920px; }
+.api-faq details { border-bottom:1px solid var(--line); padding:22px 0; }
+.api-faq summary { cursor:pointer; font-size:1.125rem; font-weight:550; }
+.api-faq details p { margin:16px 0 0; color:var(--muted); max-width:800px; }
+.api-reading { padding:30px; border:1px solid var(--line); border-radius:20px; background:var(--surface); }
+.api-reading h2 { font-size:1.3rem; margin:0 0 18px; }
+.api-reading a { display:block; text-decoration:underline; text-underline-offset:4px; margin:14px 0; }
+.api-plan { display:flex; flex-direction:column; gap:16px; padding:28px; border:1px solid var(--line); border-radius:22px; background:var(--surface); overflow-wrap:anywhere; }
+.api-plan>p,.api-plan h3 { margin:0; }
+.api-plan .api-model { color:var(--accent); font-size:.95rem; }
+.api-plan-price { font-size:1.7rem; font-weight:600; padding:24px 0; border-block:1px solid var(--line); white-space:pre-line; }
+.api-plan-price small { display:block; font-size:.875rem; font-weight:400; color:var(--muted); margin-top:10px; }
+.api-plan details { margin-bottom:12px; }
+.api-plan summary { cursor:pointer; }
+.api-terms { white-space:pre-line; color:var(--muted); }
+.api-plan .button { margin-top:auto; text-align:center; }
+@media (max-width:1000px) {
+ .api-hero { gap:28px; }
+ .api-blueprint { padding:24px; }
+ .api-blueprint-flow { gap:8px; }
+ .api-blueprint-core { width:80px; height:80px; border-radius:22px; }
+ .api-plans { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:768px) {
+ .api-hero { grid-template-columns:1fr; padding:40px 0; }
+ .api-hero h1 { font-size:clamp(2.8rem,10vw,4rem); }
+ .api-blueprint-flow { justify-content:space-around; }
+ .api-scenarios,.api-plans,.api-steps { grid-template-columns:1fr; }
+ .api-coming-soon { flex-direction:column; align-items:flex-start; gap:16px; padding:28px; }
+ .api-coming-symbol { padding:0; font-size:2rem; }
+ .api-hero-actions .button { flex:1; white-space:nowrap; }
+}

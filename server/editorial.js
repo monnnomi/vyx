@@ -30,6 +30,7 @@ import { join } from "node:path";
 import { randomUUID, createHash, randomBytes } from "node:crypto";
 import { validMediaBytes } from "./media.js";
 import { collectionSchema, publicationSchema, sitemapEntries, llmsIndex } from "./editorial-seo.js";
+import {apiAccessPage} from './api-access.js';
 
 let instance;
 export function editorialHandler(req, res) {
@@ -145,7 +146,7 @@ export function createEditorialHandler({
     const trimmed = path.replace(/\/+$/, "");
     if (path !== trimmed && trimmed && ["GET", "HEAD"].includes(req.method) &&
       (/^\/(news|reviews|guides|tools|categories)\/[^/]+$/.test(trimmed) ||
-       ["/news", "/reviews", "/guides", "/tools", "/search", "/about", "/privacy", "/terms", "/disclosure"].includes(trimmed))) {
+       ["/news", "/reviews", "/guides", "/tools", "/api-access", "/search", "/about", "/privacy", "/terms", "/disclosure"].includes(trimmed))) {
       move(res, trimmed + url.search);
       return true;
     }
@@ -157,6 +158,7 @@ export function createEditorialHandler({
         "/reviews",
         "/guides",
         "/tools",
+        "/api-access",
         "/search",
         "/about",
         "/privacy",
@@ -386,6 +388,14 @@ export function createEditorialHandler({
               .join("") +
             "</urlset>",
         );
+        return true;
+      }
+      if (path === "/api-access") {
+        const api = apiAccessPage(records);
+        respond(req, res, 200, "text/html", page(api.title, api.body, {
+          description: api.description, active: "/api-access", noindex: !api.ready || url.searchParams.size > 0,
+          schema: {...api.schema, url: origin + path},
+        }));
         return true;
       }
       if (path === "/llms.txt") {

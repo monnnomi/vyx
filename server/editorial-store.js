@@ -13,6 +13,7 @@ export const kinds = [
   "category",
   "tag",
   "settings",
+  "api-plan",
 ];
 export const sections = {
   review: "reviews",
@@ -156,7 +157,7 @@ export function validateRecord(input) {
       const [label, path, ...rest] = line.split("|");
       return (
         !label?.trim() ||
-        !["/news", "/reviews", "/guides", "/tools", "/search", "/about"].includes(
+        !["/news", "/reviews", "/guides", "/tools", "/api-access", "/search", "/about"].includes(
           path?.trim(),
         ) ||
         rest.length
@@ -165,7 +166,7 @@ export function validateRecord(input) {
   )
     fail(
       400,
-      "Меню задаётся строками Название|/адрес. Допустимы /news, /reviews, /guides, /tools, /search, /about.",
+      "Меню задаётся строками Название|/адрес. Допустимы /news, /reviews, /guides, /tools, /api-access, /search, /about.",
     );
   if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email))
     fail(400, "Проверьте контактный email.");
@@ -189,6 +190,17 @@ export function validateRecord(input) {
     (!data.summary || !data.body || !data.author)
   )
     fail(400, "Для публикации нужны описание, текст и автор.");
+  if (input.kind === "api-plan") {
+    data.apiModel = string(d.apiModel, 160);
+    data.apiPriceUnit = string(d.apiPriceUnit, 180);
+    data.apiDelivery = string(d.apiDelivery, 1000);
+    data.apiBillingMode = string(d.apiBillingMode || "usage", 30);
+    if (!["usage", "balance", "package", "subscription"].includes(data.apiBillingMode))
+      fail(400, "Выберите формат оплаты API.");
+    if (["published", "scheduled"].includes(status) &&
+      (!data.apiModel || !data.summary || !data.price || !data.apiPriceUnit || !data.terms || !data.apiDelivery || !data.officialURL))
+      fail(400, "Для публикации API-тарифа нужны модель, описание, цена, единица расчёта, условия, порядок выдачи и HTTPS-ссылка на оформление.");
+  }
   return { kind: input.kind, slug, status, data, publishedAt };
 }
 export function createEditorialStore(directory) {

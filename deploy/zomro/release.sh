@@ -30,6 +30,7 @@ for attempt in 1 2 3 4 5 6 7 8 9 10; do
     curl -fsS -o /dev/null http://127.0.0.1:4173/reviews &&
     curl -fsS -o /dev/null http://127.0.0.1:4173/guides &&
     curl -fsS -o /dev/null http://127.0.0.1:4173/tools &&
+    curl -fsS -o /dev/null http://127.0.0.1:4173/api-access &&
     curl -fsS -o /dev/null http://127.0.0.1:4173/ai-platform.css &&
     curl -fsS -o /dev/null http://127.0.0.1:4173/editor &&
     curl -fsS -o /dev/null http://127.0.0.1:4173/sitemap.xml &&

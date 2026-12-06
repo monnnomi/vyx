@@ -29,6 +29,7 @@ import { pipeline } from "node:stream/promises";
 import { join } from "node:path";
 import { randomUUID, createHash, randomBytes } from "node:crypto";
 import { validMediaBytes } from "./media.js";
+import { publishWatchedNews } from "./editorial-news-publisher.js";
 import { collectionSchema, publicationSchema, sitemapEntries, llmsIndex } from "./editorial-seo.js";
 import {apiAccessPage} from './api-access.js';
 
@@ -182,6 +183,10 @@ export function createEditorialHandler({
     );
     try {
       if (path === "/api/editorial") {
+        if (url.searchParams.get("action") === "autopublish") {
+          await publishWatchedNews(req, res, store, throttle);
+          return true;
+        }
         const user = await authenticate(req);
         throttle(req, "editor:" + user.id, 180);
         if (req.method === "GET") {
@@ -284,7 +289,7 @@ export function createEditorialHandler({
         fail(405, "Метод не поддерживается.");
       if (path.startsWith("/editorial-media/")) {
         const name = path.slice("/editorial-media/".length);
-        if (!/^[a-f0-9-]{36}\.(png|jpg|webp|gif|avif|mp4|webm)$/.test(name))
+        if (!/^(?:[a-f0-9-]{36}\.(?:png|jpg|webp|gif|avif|mp4|webm)|auto-[a-f0-9]{32}\.png)$/.test(name))
           fail(404, "Файл не найден.");
         const file = join(store.root, "media", name),
           info = await stat(file).catch(() => null);

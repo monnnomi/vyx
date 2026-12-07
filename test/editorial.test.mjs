@@ -248,6 +248,8 @@ test("editorial backup restores a consistent database and media archive", async 
   const record = store.save(guide());
   await mkdir(join(store.root, "media"));
   await writeFile(join(store.root, "media", "sample.bin"), "media");
+  await mkdir(join(store.root, "media-variants", "w640"), { recursive: true });
+  await writeFile(join(store.root, "media-variants", "w640", "copy.webp"), "copy");
   const destination = join(store.root, "..", "backup-" + record.id);
   t.after(() => rm(destination, { recursive: true, force: true }));
   const result = spawnSync(
@@ -275,4 +277,6 @@ test("editorial backup restores a consistent database and media archive", async 
   );
   assert.equal(archive.status, 0);
   assert.match(archive.stdout, /media\/sample.bin/);
+  // Image copies are rebuilt on demand and stay out of the backup.
+  assert.doesNotMatch(archive.stdout, /media-variants/);
 });

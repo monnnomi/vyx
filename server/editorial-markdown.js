@@ -1,4 +1,5 @@
 import { safeURL } from "./editorial-store.js";
+import { responsiveImage } from "./editorial-images.js";
 export const esc = (value) =>
   String(value ?? "").replace(
     /[&<>"']/g,
@@ -32,7 +33,7 @@ function inline(raw, partnerLink = () => null) {
         const href = special?.href || url(match[3]);
         if (!href) return esc(match[2]);
         return match[1]
-          ? `<img src="${esc(href)}" alt="${esc(match[2])}" loading="lazy" decoding="async">`
+          ? bodyImage(href, match[2])
           : `<a href="${esc(href)}" ${special ? 'rel="sponsored nofollow noopener"' : href.startsWith("https:") ? 'rel="noopener noreferrer"' : ""}>${esc(match[2])}</a>`;
       }
       return esc(token);
@@ -163,4 +164,10 @@ export function markdown(
     out.push("<p>" + renderInline(line) + "</p>");
   }
   return { html: out.join("\n"), toc };
+}
+
+// Images inside an article: a smaller WebP copy for editorial uploads, the text column is 760px wide.
+function bodyImage(href, alt) {
+  const i = responsiveImage(href, "(max-width: 800px) 100vw, 760px");
+  return `<img src="${esc(i.src)}"${i.srcset ? ` srcset="${esc(i.srcset)}" sizes="${esc(i.sizes)}"` : ""} alt="${esc(alt)}" loading="lazy" decoding="async">`;
 }

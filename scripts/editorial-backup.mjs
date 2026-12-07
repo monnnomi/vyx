@@ -26,6 +26,8 @@ const result = spawnSync(
     "--exclude=content.sqlite",
     "--exclude=content.sqlite-wal",
     "--exclude=content.sqlite-shm",
+    // Smaller WebP copies are rebuilt from media/ on demand.
+    "--exclude=media-variants",
     ".",
   ],
   { stdio: ["ignore", "ignore", "inherit"], timeout: 300000 },

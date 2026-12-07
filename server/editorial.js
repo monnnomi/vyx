@@ -31,6 +31,7 @@ import { randomUUID, createHash, randomBytes } from "node:crypto";
 import { validMediaBytes } from "./media.js";
 import { collectionSchema, publicationSchema, sitemapEntries, llmsIndex } from "./editorial-seo.js";
 import {apiAccessPage} from './api-access.js';
+import { createImageVariants, parseVariant } from "./editorial-images.js";
 
 let instance;
 export function editorialHandler(req, res) {
@@ -67,9 +68,11 @@ export function createEditorialHandler({
       return user;
     }),
   store = createEditorialStore(directory),
+  imageOptions,
 } = {}) {
   const salt = randomBytes(32).toString("hex"),
     buckets = new Map();
+  const images = createImageVariants(store.root, imageOptions);
   function throttle(req, key, max, seconds = 60) {
     const fingerprint = createHash("sha256")
       .update(
@@ -283,13 +286,17 @@ export function createEditorialHandler({
       if (!["GET", "HEAD"].includes(req.method))
         fail(405, "Метод не поддерживается.");
       if (path.startsWith("/editorial-media/")) {
-        const name = path.slice("/editorial-media/".length);
-        if (!/^[a-f0-9-]{36}\.(png|jpg|webp|gif|avif|mp4|webm)$/.test(name))
-          fail(404, "Файл не найден.");
-        const file = join(store.root, "media", name),
-          info = await stat(file).catch(() => null);
-        if (!info) fail(404, "Файл не найден.");
-        const extension = name.split(".").pop(),
+        const name = path.slice("/editorial-media/".length),
+          variant = parseVariant(path);
+        let file, type;
+        if (variant) {
+          const found = await images.resolve(variant);
+          if (!found) fail(404, "Файл не найден.");
+          ({ file, type } = found);
+        } else {
+          if (!/^[a-f0-9-]{36}\.(png|jpg|webp|gif|avif|mp4|webm)$/.test(name))
+            fail(404, "Файл не найден.");
+          file = join(store.root, "media", name);
           type = {
             png: "image/png",
             jpg: "image/jpeg",
@@ -298,10 +305,14 @@ export function createEditorialHandler({
             avif: "image/avif",
             mp4: "video/mp4",
             webm: "video/webm",
-          }[extension];
+          }[name.split(".").pop()];
+        }
+        const info = await stat(file).catch(() => null);
+        if (!info) fail(404, "Файл не найден.");
         res.setHeader("Content-Type", type);
         res.setHeader("X-Content-Type-Options", "nosniff");
-        res.setHeader("Cache-Control", "public,max-age=86400");
+        // Upload names are random UUIDs written once (flag "wx"); copies derive from them.
+        res.setHeader("Cache-Control", "public,max-age=31536000,immutable");
         res.setHeader("Accept-Ranges", "bytes");
         let start = 0,
           end = info.size - 1;

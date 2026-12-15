@@ -1,0 +1,27 @@
+[Unit]
+Description=Read-only aggregate VYX publication and API usage statistics
+
+[Service]
+Type=oneshot
+User=root
+Group=vyx
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+StateDirectory=vyx-analytics
+StateDirectoryMode=0750
+UMask=0027
+ExecStart=/usr/bin/python3 -I -B /opt/vyx-analytics-snapshot/snapshot.py
+TimeoutStartSec=45
+MemoryMax=128M
+CPUQuota=30%
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateNetwork=true
+PrivateTmp=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+InaccessiblePaths=-/etc/vyx -/etc/vyx-news-luna -/var/lib/vyx -/var/lib/vyx-n8n

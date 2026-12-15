@@ -1,3 +1,4 @@
+import { createEditorialAnalytics } from "./editorial-analytics.js";
 import {
   createEditorialStore,
   sections,
@@ -69,9 +70,11 @@ export function createEditorialHandler({
     }),
   store = createEditorialStore(directory),
   imageOptions,
+  analyticsOptions,
 } = {}) {
   const salt = randomBytes(32).toString("hex"),
     buckets = new Map();
+  const analytics = createEditorialAnalytics(store, analyticsOptions);
   const images = createImageVariants(store.root, imageOptions);
   function throttle(req, key, max, seconds = 60) {
     const fingerprint = createHash("sha256")
@@ -99,7 +102,7 @@ export function createEditorialHandler({
     buckets.set(id, next);
     if (next.n > max) fail(429, "Слишком много запросов. Попробуйте позже.");
   }
-  async function input(req) {
+  async function input(req, limit = 160000) {
     if (
       !String(req.headers["content-type"] || "").startsWith("application/json")
     )
@@ -107,7 +110,7 @@ export function createEditorialHandler({
     let raw = "";
     for await (const chunk of req) {
       raw += chunk;
-      if (Buffer.byteLength(raw) > 160000)
+      if (Buffer.byteLength(raw) > limit)
         fail(413, "Материал слишком большой.");
     }
     try {
@@ -172,6 +175,7 @@ export function createEditorialHandler({
         "/editor",
         "/admin",
         "/api/editorial",
+        "/api/analytics",
         "/llms.txt",
       ].includes(path) &&
       !/^\/(news|reviews|guides|tools|categories)\/[^/]+$/.test(path) &&
@@ -181,13 +185,22 @@ export function createEditorialHandler({
       return false;
     res.setHeader(
       "Content-Security-Policy",
-      (path === "/editor" || path === "/api/editorial" ? "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data:; connect-src 'self'; media-src 'self' https:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" : "default-src 'self'; script-src 'self' https://www.googletagmanager.com https://mc.yandex.ru; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data:; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://mc.yandex.ru https://mc.yandex.com https://mc.webvisor.org; media-src 'self' https:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"),
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data:; connect-src 'self'; media-src 'self' https:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
     );
     try {
+      if (path === "/api/analytics") {
+        await analytics.collect(req, res, throttle, input, url);
+        return true;
+      }
       if (path === "/api/editorial") {
         const user = await authenticate(req);
         throttle(req, "editor:" + user.id, 180);
         if (req.method === "GET") {
+          if (url.searchParams.get("action") === "analytics") {
+            throttle(req, "dashboard:" + user.id, 30);
+            await analytics.dashboard(res, url.searchParams.get("period") || "7d");
+            return true;
+          }
           json(res, 200, {
             records: store.all(),
             stats: store.stats(),
@@ -372,14 +385,16 @@ export function createEditorialHandler({
         return true;
       }
       if (path === "/editor") {
-        const body =
-          '<div class="editor-shell"><header class="editor-toolbar"><div><p class="eyebrow">VYX / Редакция</p><h1>Управление контентом</h1></div><a class="text-link" href="/">Открыть сайт</a></header><div id="editor-root"><p role="status">Проверяем права редактора…</p></div></div><script defer src="/editorial-admin.js"></script>';
+        const dashboard = url.searchParams.get("section") === "analytics";
+        const body = dashboard
+          ? '<link rel="stylesheet" href="/editorial-dashboard.css"><div id="vyx-dashboard" class="va"><p role="status">Загружаем статистику…</p></div><script defer src="/editorial-dashboard.js"></script>'
+          : '<div class="editor-shell"><header class="editor-toolbar"><div><p class="eyebrow">VYX / Редакция</p><h1>Управление контентом</h1></div><div class="editor-links"><a class="button secondary" href="/editor?section=analytics">Аналитика ↗</a><a class="text-link" href="/">Открыть сайт</a></div></header><div id="editor-root"><p role="status">Проверяем права редактора…</p></div></div><script defer src="/editorial-admin.js"></script>';
         respond(
           req,
           res,
           200,
           "text/html",
-          page("Редакция VYX", body, { noindex: true }),
+          page(dashboard ? "Аналитика VYX" : "Редакция VYX", body, { noindex: true }),
           "private,no-store",
         );
         return true;
@@ -449,7 +464,7 @@ export function createEditorialHandler({
           "Конфиденциальность",
           "Для чтения материалов регистрация не требуется. Избранное и тема оформления сохраняются в вашем браузере.",
           "Какие данные обрабатываются",
-          "При переходах по партнёрским ссылкам сохраняются агрегированные счётчики по дате и материалу. Адреса посетителей в эти счётчики не записываются. Для защиты от частых запросов временно используются хеши адресов в памяти сервера. Авторизация редактора использует X и защищённую cookie-сессию. Серверные журналы могут содержать технические сведения о запросах. С вашего согласия Google Analytics и Яндекс Метрика учитывают посещения и действия на публичных страницах. Мы не передаём им тексты поисковых запросов на сайте, параметры URL и данные входа. Рекламная персонализация и запись сессий отключены. Выбор можно изменить кнопкой «Настройки аналитики» внизу страницы. До согласия счётчики не загружаются; после отказа новые события не отправляются. Удалить локальные настройки можно через очистку данных сайта в браузере.",
+          "При переходах по партнёрским ссылкам сохраняются агрегированные счётчики по дате и материалу. Адреса посетителей в эти счётчики не записываются. Для защиты от частых запросов временно используются хеши адресов в памяти сервера. Авторизация редактора использует X и защищённую cookie-сессию. Серверные журналы могут содержать технические сведения о запросах. С вашего согласия VYX учитывает просмотры публичных страниц, время видимости, глубину чтения, действия и показы ссылок. Случайный идентификатор браузера сохраняется на срок до 90 дней. На сервере сохраняются хеши идентификаторов, путь без параметров, группа источника перехода, тип устройства, браузер и ОС. Примерные страна и город определяются по IP на самом сервере. В базе аналитики нет IP-адресов, полных адресов перехода и текстов поиска. Срок хранения событий составляет до 400 дней. Мы не записываем экран и не передаём эти события внешним счётчикам. Выбор можно изменить кнопкой «Настройки аналитики» внизу страницы. До согласия и после отказа новые события не отправляются. Удалить локальные настройки можно через очистку данных сайта в браузере.",
         ],
         "/terms": [
           "Условия использования",
@@ -628,7 +643,7 @@ export function createEditorialHandler({
         res.destroy();
         return true;
       }
-      if (path === "/api/editorial") {
+      if (path === "/api/editorial" || path === "/api/analytics") {
         handleError(res, error);
         return true;
       }
@@ -674,5 +689,6 @@ export function createEditorialHandler({
       "no-store",
     );
   handler.store = store;
+  handler.closeAnalytics = () => analytics.close();
   return handler;
 }

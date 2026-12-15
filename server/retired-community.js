@@ -5,6 +5,7 @@ import {appURL} from './http.js';
 // Historical sources remain in Git; production never serves their application.
 export const aiStaticFiles = [
  '/ai-platform.css','/ai-platform.js','/ai-analytics.js','/editorial-admin.js','/ai-mark.svg',
+ '/editorial-dashboard.js','/editorial-dashboard.css','/editorial-world.svg',
  '/news-motion.css','/news-motion.js',
  '/app.webmanifest','/robots.txt',
  '/google10a07c11a19a5a40.html','/yandex_44468441bed00f29.html',

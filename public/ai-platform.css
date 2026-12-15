@@ -920,6 +920,7 @@ th {
   width: min(1440px, calc(100% - 60px));
   margin: 30px auto 60px;
 }
+.editor-links {display:flex; align-items:center; gap:18px; flex-wrap:wrap}
 .editor-toolbar {
   display: flex;
   justify-content: space-between;

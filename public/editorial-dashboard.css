@@ -1,0 +1,187 @@
+/* VYX • private editorial reports */
+.va {
+  --mint:#73dbc0; --warn:#ffc486; --blue:#91baff;
+  --lift:color-mix(in srgb,var(--accent) 10%,var(--surface));
+  width:min(1340px,calc(100% - 80px)); margin:24px auto 96px;
+  font: 14px/1.5 Inter, system-ui, sans-serif;
+  color:var(--text); font-variant-numeric:tabular-nums;
+}
+html[data-theme=light] .va {--mint:#00755f;--warn:#98450d;--blue:#2266bc}
+.va *, .va *::before, .va *::after {min-width:0}
+.va [hidden]{display:none}
+.va .va-icon {width:18px;height:18px;flex-shrink:0;vertical-align:middle}
+.va button {background:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:background .16s,color .16s}
+.va button:hover,.va a:hover {color:var(--accent)}
+.va h1 {font-size:clamp(34px,4vw,48px);font-weight:550;letter-spacing:-.055em;line-height:1.13}
+.va h1 span {color:var(--accent)}
+.va h2 {font-size:19px;letter-spacing:-.033em;font-weight:570;line-height:1.25}
+.va small,.va-help,.va-foot,.va-empty,.va-note {font-size:13px;font-weight:400;color:var(--muted)}
+.va-heading,.va-cap,.va-actions,.va-toolbar,.va-foot,.va-tabs,.va-switch,.va-status>div,.va-note,.va-legend,.va-back {display:flex;align-items:center;gap:12px}
+.va-heading,.va-cap,.va-toolbar,.va-foot,.va-status>div {justify-content:space-between}
+.va-back {font-size:13px;width:fit-content;color:var(--muted);gap:7px;margin-bottom:12px}
+.va-back .va-icon {width:16px}
+.va-actions {align-self:flex-end;margin-bottom:4px;gap:8px}
+.va button.va-action {height:39px;padding:0 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface);font-size:13px;font-weight:500}
+.va button.va-action:hover {background:var(--panel)}
+.va-flag {display:inline-flex;align-items:center;gap:9px;padding:7px 12px;border:1px solid var(--line);border-radius:99px;color:var(--muted);font-size:13px;white-space:nowrap}
+.va-flag i {width:7px;height:7px;background:currentColor;border-radius:50%;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 10%,transparent)}
+.va-flag.up,.va-delta {color:var(--mint)}
+.va-flag.warn,.va-warn,.va-delta.down {color:var(--warn)}
+.va-flag.up {background:color-mix(in srgb,var(--mint) 6%,transparent);border-color:color-mix(in srgb,var(--mint) 20%,transparent)}
+.va-tabs {margin:24px 0;gap:28px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin}
+.va-tabs button {padding:15px 0 14px;border-bottom:2px solid transparent;flex-shrink:0;color:var(--muted);font-size:15px;font-weight:500}
+.va-tabs button[aria-pressed=true] {border-bottom-color:var(--accent);color:var(--accent)}
+.va-toolbar {flex-wrap:wrap;margin-bottom:20px}
+.va-toolbar>div:first-child {display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.va-toolbar strong {font-weight:550;font-size:16px}
+.va-switch {padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;gap:1px;overflow-x:auto;scrollbar-width:thin;max-width:100%}
+.va-switch button {flex:1 0 auto;padding:7px 13px;color:var(--muted);font-size:13px;border-radius:8px}
+.va-switch button[aria-pressed=true] {background:var(--lift);color:var(--accent);font-weight:570}
+.va-numbers,.va-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.va-grid {grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.va-half {grid-template-columns:repeat(2,minmax(0,1fr))}
+.va-three {grid-template-columns:repeat(3,minmax(0,1fr))}
+.va-box,.va-number {border:1px solid var(--line);background:var(--surface);border-radius:20px;padding:23px}
+.va>.va-box,.va-note,.va-warn {margin-bottom:16px}
+.va-cap {margin-bottom:20px;flex-wrap:wrap}
+.va-number {padding:20px 22px;display:grid;align-content:space-between;gap:12px}
+.va-number:first-child {background:linear-gradient(112deg,var(--lift),var(--surface));border-color:color-mix(in srgb,var(--accent) 23%,transparent)}
+.va-number>div {display:flex;align-items:center;gap:9px;color:var(--muted);font-weight:500}
+.va-number .va-icon,.va-more,.va-help a {color:var(--accent)}
+.va-number strong {font-size:clamp(24px,2.4vw,34px);line-height:1.1;letter-spacing:-.052em;font-weight:560}
+.va-delta {font-size:12px;margin-left:10px;letter-spacing:0}
+.va button.va-more {font-size:13px;padding:4px 0}
+.va-table+.va-more {margin-top:12px}
+.va-summary {display:flex;gap:12px;align-items:center;color:var(--muted)}
+.va-summary b {font-weight:500;font-size:25px;color:var(--text)}
+.va .va-ops-link {display:flex;width:100%;padding:14px 0 0;margin-top:8px;border-top:1px solid var(--line);justify-content:flex-start}
+.va-ops-link .va-flag {margin-left:auto;font-size:12px;padding:5px 10px}
+.va-chart {position:relative;margin-top:26px}
+.va-chart>svg {width:100%;display:block;overflow:visible}
+.va-chart text {font-size:13px;fill:var(--muted)}
+.va-chart rect:hover,.va-chart rect:focus-visible {fill:color-mix(in srgb,var(--accent) 7%,transparent)}
+.va-views {color:var(--accent)}
+.va-visitors {color:var(--mint)}
+.va-legend {font-size:12px;gap:17px}
+.va-legend span:before {content:"";display:inline-block;background:currentColor;width:8px;height:8px;border-radius:50%;margin-right:7px}
+.va-tip,.va-nochart {pointer-events:none;position:absolute;top:-16px;transform:translateX(-50%);white-space:nowrap;background:var(--panel);padding:7px 10px;border:1px solid var(--line);border-radius:10px;font-size:12px;z-index:1}
+.va-nochart {left:52%;top:43%;white-space:normal;text-align:center;width:max-content;max-width:88%;background:var(--surface);color:var(--muted);font-size:14px;border:none}
+.va-bars {list-style:none;padding:0;margin:0;display:grid;gap:15px}
+.va-bars li>div:first-child {display:flex;align-items:baseline;gap:14px;margin-bottom:7px}
+.va-bars span {flex:1;overflow-wrap:anywhere}
+.va-bars b {font-weight:550}
+.va-bars small {width:53px;text-align:right}
+.va-track {height:5px;border-radius:6px;overflow:hidden;background:var(--line)}
+.va-track i {display:block;height:100%;background:var(--accent);border-radius:6px}
+.va-bars li:nth-child(5n+2) i {background:var(--mint)}
+.va-bars li:nth-child(5n+3) i {background:var(--blue)}
+.va-bars li:nth-child(5n+4) i {background:var(--warn)}
+.va-bars li:nth-child(5n) i {background:var(--muted)}
+.va-table {overflow:auto;max-height:615px;scrollbar-width:thin}
+.va table {border-collapse:collapse;line-height:1.5;font-size:13px;width:100%;background:transparent}
+.va tr:not(:last-child) {border-bottom:1px solid var(--line)}
+.va th,.va td {text-align:right;padding:13px 10px;white-space:nowrap}
+.va th {position:sticky;top:0;background:var(--surface);font-weight:500;color:var(--muted);font-size:12px;padding-top:6px;z-index:1}
+.va th button {padding:0}
+.va td:first-child,.va th:first-child {text-align:left;padding-left:0;white-space:normal;min-width:96px}
+.va td:last-child,.va th:last-child {padding-right:0}
+.va td a {display:inline-block;white-space:normal;overflow-wrap:anywhere;text-align:left;min-width:180px;max-width:480px}
+.va td .va-icon,.va-advice .va-icon {height:14px;width:14px;color:var(--accent)}
+.va-facts {margin:0}
+.va-facts div {display:flex;justify-content:space-between;gap:12px;padding:9px 0}
+.va-facts dd {font-weight:570;text-align:right;margin:0}
+.va-facts dt,.va-advice p {color:var(--muted)}
+.va-empty {display:grid;place-items:center;min-height:84px;line-height:1.7;text-align:center;margin:10px auto;max-width:430px;text-wrap:balance}
+.va-note,.va-warn {line-height:1.6;border-left:2px solid var(--accent);padding:6px 12px}
+.va-advice {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:24px}
+.va-advice>div {display:grid;align-content:start;gap:10px}
+.va-advice b {color:var(--accent);font-weight:550;font-size:13px}
+.va-map {position:relative;border-radius:14px;background:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px),var(--bg);background-size:8.33333% 16.66666%;overflow:hidden}
+.va-map:before {content:"";position:absolute;inset:0;background:url('/editorial-world.svg') center/contain no-repeat;opacity:.46}
+.va-map svg {display:block;width:100%;position:relative;fill:var(--mint);stroke:var(--surface);stroke-width:2}
+.va-help {line-height:1.6;margin-top:14px}
+.va-status .va-facts {display:grid;grid-template-columns:repeat(3,1fr);margin-top:17px;gap:18px}
+.va-status .va-facts div {display:block}
+.va-status dd {text-align:left;margin-top:5px;font-size:20px}
+.va-budgets {display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:20px}
+.va-budgets>div {display:grid;grid-template-columns:.7fr 1fr 1fr 1fr;gap:14px;align-items:end}
+.va-budgets label {font-size:12px;color:var(--muted)}
+.va-budgets input {display:block;width:100%;background:var(--bg);color:var(--text);padding:9px 10px;border:1px solid var(--line);border-radius:9px;margin-top:6px;font-size:16px}
+.va-budgets strong,.va-budgets output {align-self:center;padding-top:24px;font-weight:500}
+.va-budgets output {color:var(--mint)}
+.va-foot {align-items:baseline;margin-top:22px}
+.va-foot span:first-child {white-space:nowrap}
+.va[aria-busy=true] .va-action:first-of-type .va-icon {animation:va-spin 1s linear infinite}
+@keyframes va-spin {to{transform:rotate(360deg)}}
+@media(min-width:981px) {
+  .va [data-tab=automation].va-ops-link {white-space:normal}
+  .va-number {min-height:142px}
+}
+@media(max-width:1020px) {
+  .va {width:calc(100% - 40px)}
+  .va-grid,.va-budgets {grid-template-columns:minmax(0,1fr)}
+  .va-numbers {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .va-tabs {gap:20px}
+}
+@media(max-width:720px) {
+  .va {width:calc(100% - 30px);margin-top:16px}
+  .va-heading,.va-foot {align-items:flex-start;flex-direction:column}
+  .va-actions {align-self:flex-start;margin:5px 0 0}
+  .va-tabs {margin:14px 0 20px;gap:16px}
+  .va-tabs button {font-size:14px;padding-block:12px}
+  .va-switch {width:100%;font-size:12px}
+  .va-switch button {padding:7px 5px;font-size:12px}
+  .va-toolbar>div:first-child {gap:6px 10px}
+  .va-toolbar strong {font-size:14px}
+  .va-numbers,.va-grid {gap:10px;margin-bottom:10px}
+  .va>.va-box {margin-bottom:10px}
+  .va-box,.va-number {padding:16px;border-radius:15px}
+  .va-number {padding:14px 12px;gap:10px}
+  .va-number>div,.va-number small,.va-caption {font-size:12px}
+  .va-number .va-icon {width:15px;height:15px}
+  .va-number strong {font-size:22px}
+  .va-delta {display:block;margin:4px 0 0}
+  .va-cap {gap:12px;margin-bottom:16px}
+  .va h2 {font-size:17px}
+  .va-chart text {font-size:22px}
+  .va-chart text:nth-of-type(even):nth-of-type(-n+5) {opacity:0}
+  .va-chart text:nth-of-type(2n+7) {opacity:0}
+  .va-tip,.va-nochart {font-size:11px}
+  .va-tip {left:50%!important}
+  .va-table {max-height:450px}
+  .va-status .va-facts {grid-template-columns:1fr;gap:0}
+  .va-status .va-facts div {display:flex;align-items:center}
+  .va-status dd {font-size:14px;margin:0}
+  .va-budgets>div {grid-template-columns:1fr 1fr}
+  .va-budgets strong {grid-column:span 2;padding:0}
+  .va-budgets output {grid-column:span 2;padding:0}
+  .va-foot {gap:6px}
+}
+@media(prefers-reduced-motion:reduce) {.va *{animation:none!important;transition:none!important}}
+.va td,.va th {border:0}
+.va thead {border-bottom:1px solid var(--line)}
+.va-sort {display:none}
+@media (max-width:720px) {
+  .va-tabs {display:flex;flex-wrap:wrap;gap:6px;border:0;overflow:visible}
+  .va-tabs button {padding:8px 9px;border-radius:9px;border:1px solid var(--line);font-size:13px;gap:5px}
+  .va-tabs .va-icon {width:15px;height:15px}
+  .va-tabs button[aria-pressed=true] {background:var(--lift)}
+  .va-table {max-height:none;overflow:visible}
+  .va table,.va tbody {display:block}
+  .va thead {display:none}
+  .va tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 0}
+  .va tbody tr:first-child {padding-top:0}
+  .va tbody tr:last-child {padding-bottom:0}
+  .va tbody td {display:block;padding:0;white-space:normal;text-align:left;overflow-wrap:anywhere;font-size:14px}
+  .va tbody td:first-child {grid-column:1/-1;font-weight:550}
+  .va tbody td:not(:first-child)::before {display:block;content:attr(data-label);font-size:12px;color:var(--muted)}
+  .va tbody td a {min-width:0}
+  .va tbody td:not(:first-child):has(a) {grid-column:1/-1}
+  .va-sort {display:flex;align-items:center;font-size:13px;gap:8px;margin-bottom:16px}
+  .va-sort select,.va-sort button {font:inherit;background:var(--panel);color:var(--text);padding:8px;border:1px solid var(--line);border-radius:8px}
+  .va-sort select {flex:1}
+  .va-sort button {width:35px}
+  .va .va-ops-link {white-space:normal;flex-wrap:wrap}
+  .va-status>div {flex-wrap:wrap}
+  .va-chart text {font-size:24px}
+}

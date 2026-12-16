@@ -38,6 +38,23 @@ function present(row) {
   };
 }
 
+function likeStore(db, table) {
+  const put = db.prepare(`INSERT INTO ${table}(target,owner) VALUES(?,?) ON CONFLICT(target,owner) DO NOTHING`);
+  const remove = db.prepare(`DELETE FROM ${table} WHERE target=? AND owner=?`);
+  const totals = db.prepare(`SELECT count(*) likes, coalesce(max(owner=?),0) liked FROM ${table} WHERE target=?`);
+  function read(target, owner) {
+    const row = totals.get(owner, target);
+    return { likes: row.likes, liked: !!row.liked };
+  }
+  return {
+    read,
+    set(target, owner, liked) {
+      if (owner) (liked ? put : remove).run(target, owner);
+      return read(target, owner);
+    },
+  };
+}
+
 export function createReaderComments(store) {
   const { db } = store;
   const accounts = createReaderAccounts(db);
@@ -56,14 +73,26 @@ export function createReaderComments(store) {
       comment_id INTEGER REFERENCES reader_comments(id) ON DELETE CASCADE,
       reporter TEXT NOT NULL, PRIMARY KEY(comment_id,reporter)
     );
+    CREATE TABLE IF NOT EXISTS reader_article_likes(
+      target TEXT NOT NULL REFERENCES records(id) ON DELETE CASCADE,
+      owner TEXT NOT NULL, PRIMARY KEY(target,owner)
+    ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS reader_comment_likes(
+      target INTEGER NOT NULL REFERENCES reader_comments(id) ON DELETE CASCADE,
+      owner TEXT NOT NULL, PRIMARY KEY(target,owner)
+    ) WITHOUT ROWID;
   `);
+  const articleLikes = likeStore(db, "reader_article_likes");
+  const commentLikes = likeStore(db, "reader_comment_likes");
   const summary = db.prepare(`SELECT count(*) FILTER(WHERE ${visible}) published,
     count(*) FILTER(WHERE ${visible} AND ${reported}) reported,
     count(*) FILTER(WHERE c.hidden=1) hidden FROM reader_comments c`);
   const page = `SELECT c.*, p.id AS parentId, p.author AS parentName, substr(p.text,1,160) AS excerpt`;
   const join = `FROM reader_comments c LEFT JOIN reader_comments p
     ON p.id=c.parent AND p.article=c.article AND p.hidden=0`;
-  const publicList = db.prepare(`${page}, EXISTS(SELECT 1 FROM reader_reports r WHERE r.comment_id=c.id AND r.reporter=?) flagged
+  const publicList = db.prepare(`${page}, EXISTS(SELECT 1 FROM reader_reports r WHERE r.comment_id=c.id AND r.reporter=?) flagged,
+    (SELECT count(*) FROM reader_comment_likes l WHERE l.target=c.id) likes,
+    EXISTS(SELECT 1 FROM reader_comment_likes l WHERE l.target=c.id AND l.owner=?) liked
     ${join} WHERE c.article=? AND ${visible} AND c.id<? ORDER BY c.id DESC LIMIT ?`);
   const count = db.prepare("SELECT count(*) AS n FROM reader_comments WHERE article=? AND hidden=0");
   const lookup = db.prepare("SELECT article,owner,hidden FROM reader_comments WHERE id=?");
@@ -77,11 +106,13 @@ export function createReaderComments(store) {
     const { user, owner } = accounts.identify(req);
     if (!params.has("article")) return { user };
     const id = target(params.get("article"));
-    const rows = publicList.all(owner, id, cursor(params), pageSize + 1);
+    const rows = publicList.all(owner, owner, id, cursor(params), pageSize + 1);
     return {
+      ...articleLikes.read(id, owner),
       user, total: count.get(id).n, next: rows.length > pageSize ? rows[pageSize - 1].id : null,
       items: rows.slice(0, pageSize).map(row => ({
         ...present(row), mine: row.owner === owner, reported: !!row.flagged,
+        likes: row.likes, liked: !!row.liked,
       })),
     };
   }
@@ -95,6 +126,23 @@ export function createReaderComments(store) {
     const article = target(body.article);
     const identity = accounts.identify(req);
     const { action, id, parent = null } = body;
+    if (action === "like") {
+      throttle(req, "reader-likes", 40);
+      if (typeof body.liked !== "boolean") fail(400, "Укажите, нужно ли поставить лайк.");
+      if ("asLogin" in body && body.asLogin !== (identity.user?.login ?? null))
+        fail(409, "Аккаунт изменился. Проверьте имя и повторите действие.");
+      const onComment = "id" in body;
+      if (onComment) find(article, id);
+      // Only count a guest after the browser has returned its session cookie.
+      if (body.liked && !identity.owner) {
+        throttle(req, "reader-new-guest", 12, 300);
+        accounts.writer(req, res, identity);
+        return { needsSession: true };
+      }
+      const owner = identity.owner && accounts.writer(req, res, identity);
+      const likes = onComment ? commentLikes : articleLikes;
+      return { ok: true, ...likes.set(onComment ? id : article, owner, body.liked) };
+    }
     if (action === "add") {
       throttle(req, "comment-add", 12);
       throttle(req, "comment-hour", 60, 3600);
@@ -176,7 +224,8 @@ export function createReaderComments(store) {
     if (editor) return json(res, 200, moderate(body));
     if (["register", "login", "logout"].includes(body.action))
       return json(res, 200, await accounts.authenticate(req, res, body, throttle));
-    json(res, 200, post(req, res, body, throttle));
+    const result = post(req, res, body, throttle);
+    json(res, result.needsSession ? 202 : 200, result);
   }
   return { handle, reportCount: () => summary.get().reported };
 }

@@ -245,9 +245,12 @@ export function listing(
   };
 }
 export function article(record, records, { discussion = false } = {}) {
-  const jump = discussion ? '<a href="#comments" data-comment-link>Комментарии</a>' : "";
+  const jump = discussion
+    ? '<a href="#comments" data-comment-link>Комментарии</a><button type="button" class="rc-like" data-article-like aria-pressed="false" hidden></button>'
+    : "";
   const comments = discussion
-    ? `<section class="reader-comments" id="comments" data-discussion="${esc(record.id)}" aria-label="Комментарии"><h2>Комментарии</h2><noscript>Включите JavaScript для обсуждения.</noscript></section>`
+    ? `<div class="reader-end"><button type="button" class="rc-like" data-article-like data-like-footer aria-pressed="false" hidden></button></div>
+       <section class="reader-comments" id="comments" data-discussion="${esc(record.id)}" aria-label="Комментарии"><h2>Комментарии</h2><noscript>Включите JavaScript для обсуждения.</noscript></section>`
     : "";
   const d = record.data,
     partners = records.filter(

@@ -73,7 +73,7 @@ export function createReaderAccounts(db) {
     setCookie(res, account ? accountCookie : guestCookie, secret, lifetime);
     return key;
   }
-  // No guest identifier is created until an actual comment or complaint.
+  // Only an explicit comment, report or like can start a guest session.
   function writer(req, res, identity) {
     if (identity.user) return identity.owner;
     if (!identity.owner) return "g:" + issue(res, null);

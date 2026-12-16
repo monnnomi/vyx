@@ -4,16 +4,22 @@
   if (!account) return;
   const section = document.querySelector("[data-discussion]");
   const article = section?.dataset.discussion;
+  const articleLikes = document.querySelectorAll("[data-article-like]");
   const jump = document.querySelector("[data-comment-link]");
   const endpoint = "/api/comments";
-  let changes;
+  let changes, pendingSession = false;
   try {
     changes = new BroadcastChannel("vyx-reader-session");
     changes.onmessage = () => {
-      if (!writing && !document.querySelector(".reader-dialog[open]")) refresh();
+      pendingSession = true;
+      syncSession();
     };
   } catch { /* The server also checks the active author at submission. */ }
   let user = null, reply = null, next = null, revision = 0, ready = false, writing = false;
+
+  function syncSession() {
+    if (pendingSession && !writing && !document.querySelector(".reader-dialog[open]")) refresh();
+  }
 
   function element(tag, classes, text) {
     const node = document.createElement(tag);
@@ -62,7 +68,10 @@
     form.append(dismiss, titleNode, body, error, submit, footer);
     dialog.append(form);
     document.body.append(dialog);
-    dialog.onclose = () => dialog.remove();
+    dialog.onclose = () => {
+      dialog.remove();
+      syncSession();
+    };
     dialog.oncancel = event => { if (submit.disabled) event.preventDefault(); };
     form.onsubmit = async event => {
       event.preventDefault();
@@ -81,6 +90,7 @@
         writing = false;
         buttons.forEach(b => b.disabled = false);
         if (section) updateForm();
+        syncSession();
       }
     };
     return { dialog, body, footer };
@@ -151,6 +161,11 @@
   let field, send, speaker, message, status, list, more, count, retry, quote;
 
   function identity(value) {
+    if (section && value?.login !== user?.login) {
+      list.replaceChildren();
+      articleLikes.forEach(node => node.hidden = true);
+      clearLikeError();
+    }
     user = value;
     account.textContent = user ? user.login : "Войти";
     account.title = user ? "Аккаунт · " + user.login : "Вход или регистрация";
@@ -191,6 +206,73 @@
     message.classList.toggle("rc-error", bad);
     message.textContent = text;
   }
+
+  function clearLikeError() {
+    document.querySelector(".rc-like-error")?.remove();
+  }
+
+  function setLikesBusy(busy) {
+    for (const node of document.querySelectorAll(".rc-like")) node.disabled = busy;
+  }
+
+  function renderLike(node, { liked, likes }, animate = false) {
+    if (!Number.isSafeInteger(likes) || typeof liked !== "boolean") {
+      node.hidden = true;
+      return;
+    }
+    if (!node.querySelector(".rc-like-count")) {
+      const comment = node.hasAttribute("data-comment-like");
+      node.innerHTML = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"><path d="M12 20.7C10.7 19.65 2.25 14.15 2.25 8.65A5.35 5.35 0 0 1 12 5.6a5.35 5.35 0 0 1 9.75 3.05C21.75 14.15 13.3 19.65 12 20.7Z"/></svg>';
+      if (node.hasAttribute("data-like-footer")) node.append("Нравится");
+      node.append(element("span", "rc-like-count"));
+      node.setAttribute("aria-label", comment ? "Нравится комментарий" : "Нравится материал");
+      node.onclick = () => toggleLike(node);
+    }
+    const number = likes.toLocaleString("ru-RU");
+    node.querySelector(".rc-like-count").textContent = number;
+    node.setAttribute("aria-pressed", String(liked));
+    node.setAttribute("aria-description", "Отметок «Нравится» — " + number);
+    node.title = liked ? "Снять отметку «Нравится»" : "Нравится";
+    node.classList.toggle("rc-like-pop", animate && liked);
+    node.hidden = false;
+  }
+
+  async function toggleLike(node) {
+    if (writing || !ready || node.disabled) return;
+    const id = Number(node.dataset.commentLike) || undefined;
+    const payload = {
+      action: "like", article, id, liked: node.getAttribute("aria-pressed") !== "true", asLogin: user?.login ?? null,
+    };
+    const focused = document.activeElement === node;
+    writing = true;
+    setLikesBusy(true);
+    more.disabled = true;
+    updateForm();
+    clearLikeError();
+    try {
+      // On a first guest action, confirm that the browser retained the session.
+      let data = await request(payload);
+      if (data.needsSession) data = await request(payload);
+      if (data.needsSession) throw new Error("Чтобы ставить лайки, разрешите сайту VYX сохранять файлы cookie.");
+      if (id) renderLike(node, data, true);
+      else articleLikes.forEach(target => renderLike(target, data, true));
+    } catch (e) {
+      if ([401, 403, 404, 409].includes(e.status)) await refresh();
+      const target = id ? list.querySelector('[data-comment-like="' + id + '"]') : node;
+      const error = element("span", "rc-error rc-like-error", e.message);
+      error.setAttribute("role", "alert");
+      (target?.parentElement || speaker).append(error);
+      if (!target) error.scrollIntoView({ block: "nearest" });
+    } finally {
+      writing = false;
+      setLikesBusy(false);
+      more.disabled = false;
+      updateForm();
+      if (focused && document.activeElement === document.body) node.focus({ preventScroll: true });
+      syncSession();
+    }
+  }
+
   function confirmAction(item) {
     if (writing) return;
     const deleting = item.mine;
@@ -229,7 +311,12 @@
       excerpt.append(element("strong", "", item.replyTo.author), element("span", "", item.replyTo.text));
       main.append(excerpt);
     }
-    const actions = element("div", "rc-row");
+    const actions = element("div", "rc-row rc-item-actions");
+    const like = element("button", "rc-like");
+    like.type = "button";
+    like.dataset.commentLike = item.id;
+    renderLike(like, item);
+    actions.append(like);
     actions.append(button("Ответить", () => {
       if (writing) return;
       setReply(item);
@@ -244,9 +331,11 @@
   }
 
   async function refresh(before = null) {
+    pendingSession = false;
     const version = ++revision;
     const query = article ? "?article=" + encodeURIComponent(article) + (before ? "&before=" + before : "") : "";
     if (section) {
+      setLikesBusy(true);
       more.disabled = true;
       retry.hidden = true;
     }
@@ -257,6 +346,7 @@
       ready = true;
       identity(data.user);
       if (!section) return;
+      articleLikes.forEach(node => renderLike(node, data));
       const number = data.total.toLocaleString("ru-RU");
       count.textContent = number;
       if (jump) jump.textContent = "Комментарии · " + number;
@@ -279,6 +369,8 @@
       status.textContent = e.message;
       retry.hidden = false;
       more.hidden = true;
+    } finally {
+      if (section && version === revision) setLikesBusy(false);
     }
   }
 
@@ -350,6 +442,7 @@
       } finally {
         writing = field.readOnly = false;
         updateForm();
+        syncSession();
       }
     };
     updateForm();

@@ -84,6 +84,8 @@ export function createReaderAccounts(db) {
   }
   async function authenticate(req, res, body, throttle) {
     if (body.action === "logout") {
+      if ("asLogin" in body && body.asLogin !== (identify(req).user?.login ?? null))
+        fail(409, "Аккаунт изменился. Закройте окно и проверьте имя.");
       forget(req);
       setCookie(res, accountCookie, "", 0);
       return { user: null };

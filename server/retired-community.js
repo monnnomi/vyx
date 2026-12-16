@@ -1,3 +1,4 @@
+import { isForumPath } from "./reader-forum.js";
 import {shell} from './editorial-pages.js';
 import {appURL} from './http.js';
 
@@ -7,6 +8,7 @@ export const aiStaticFiles = [
  '/ai-platform.css','/ai-platform.js','/ai-analytics.js','/editorial-admin.js','/ai-mark.svg',
  '/editorial-dashboard.js','/editorial-dashboard.css','/editorial-world.svg',
  '/news-motion.css','/news-motion.js',
+ '/reader-forum.css','/reader-forum.js',
  '/reader-comments.css','/reader-comments.js','/editorial-comments.css','/editorial-comments.js',
  '/app.webmanifest','/robots.txt',
  '/google10a07c11a19a5a40.html','/yandex_44468441bed00f29.html',
@@ -27,6 +29,7 @@ export function serveRetiredCommunity(req,res){
  if(destination&&['GET','HEAD'].includes(req.method)){
   res.writeHead(301,{'Location':destination,'Cache-Control':'no-store'});res.end();return true;
  }
+ if(isForumPath(url.pathname.replace(/\/+$/, "")))return false;
  const api=retiredAPI.test(path);
  const obsoleteStatic=!isAIStaticFile(path)&&/\.(?:html?|js|css|webmanifest)$/i.test(path);
  if(!api&&!retiredPage.test(path)&&!obsoleteStatic)return false;

@@ -55,7 +55,7 @@ export function publicationSchema(record, records, origin) {
 export function sitemapEntries(records) {
   const content = publications(records);
   const settings = records.filter(r => r.kind === 'settings');
-  const entries = [{path: '/', modified: lastModified([...content, ...settings])}, {path: '/about'}];
+  const entries = [{path: '/', modified: lastModified([...content, ...settings])}, {path: '/about'}, {path: '/forum'}];
   const plans = availableAPIPlans(records);
   if (plans.length) entries.push({path:apiAccessPath, modified:lastModified(plans)});
   const addCollection = (path, items, record) => {

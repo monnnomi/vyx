@@ -1,4 +1,5 @@
-import { fail, hash, json, sameOrigin } from "./http.js";
+import { fail, hash, json } from "./http.js";
+import { readerText, readerAction } from "./reader-input.js";
 import { createReaderAccounts } from "./reader-accounts.js";
 import { sections } from "./editorial-store.js";
 
@@ -17,19 +18,6 @@ function cursor(params) {
   if (!/^[1-9][0-9]{0,15}$/.test(id)) fail(400, "Некорректная страница.");
   return checkedId(Number(id));
 }
-function textOf(value) {
-  const text = typeof value === "string" ? value.trim().normalize("NFC").replace(/\r\n?/g, "\n") : "";
-  if (!text || text.length > 2000 || !/[\p{L}\p{N}\p{P}\p{S}]/u.test(text) ||
-      /[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(text))
-    fail(400, "Напишите комментарий длиной до 2 000 символов.");
-  // Programming discussions often mention frameworks whose names look like domains.
-  const clean = text.normalize("NFKC").replace(/\p{Cf}/gu, "")
-    .replace(/(?<![\p{L}\p{N}_.@/])(?:ASP|ML|VB)\.NET(?=$|[\s!?,;»)\]]|\.(?:\s|$))/giu, "");
-  if (/(?:https?|ftp):|www\.|(?:^|[^\p{L}\p{N}_])[\p{L}\p{N}-]{1,63}\.(?:com|ru|рф|me|net|org|io|app|dev|pro|xyz|shop|online|ai|link|co|site|click|top)(?![\p{L}\p{N}_])/iu.test(clean))
-    fail(400, "Уберите ссылки из комментария.");
-  return text;
-}
-
 function present(row) {
   return {
     id: row.id, author: row.author, guest: row.owner.startsWith("g:"),
@@ -55,9 +43,8 @@ function likeStore(db, table) {
   };
 }
 
-export function createReaderComments(store) {
+export function createReaderComments(store, accounts = createReaderAccounts(store.db)) {
   const { db } = store;
-  const accounts = createReaderAccounts(db);
   db.exec(`
     CREATE TABLE IF NOT EXISTS reader_comments(
       id INTEGER PRIMARY KEY AUTOINCREMENT, article TEXT NOT NULL REFERENCES records(id),
@@ -148,7 +135,7 @@ export function createReaderComments(store) {
       throttle(req, "comment-hour", 60, 3600);
       if ("asLogin" in body && body.asLogin !== (identity.user?.login ?? null))
         fail(409, "Аккаунт изменился. Проверьте имя и отправьте комментарий ещё раз.");
-      const text = textOf(body.text);
+      const text = readerText(body.text);
       if (parent !== null) find(article, parent);
       const owner = accounts.writer(req, res, identity), now = Date.now();
       if (db.prepare(`SELECT 1 FROM reader_comments WHERE owner=? AND created>? AND article=? AND text=? AND parent IS ?`)
@@ -214,13 +201,7 @@ export function createReaderComments(store) {
       return json(res, 200, editor ? queue(url.searchParams) : discussion(req, url.searchParams));
     }
     if (req.method !== "POST") fail(405, "Метод не поддерживается.");
-    sameOrigin(req);
-    if (req.headers["sec-fetch-site"] && req.headers["sec-fetch-site"] !== "same-origin")
-      fail(403, "Отправьте запрос с сайта VYX.");
-    throttle(req, "comments-write", 45);
-    if (!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] || "")) fail(415, "Ожидается JSON.");
-    const body = await input(req, 12000);
-    if (!body || typeof body !== "object" || Array.isArray(body)) fail(400, "Проверьте запрос.");
+    const body = await readerAction(req, throttle, input, "comments-write", 12000);
     if (editor) return json(res, 200, moderate(body));
     if (["register", "login", "logout"].includes(body.action))
       return json(res, 200, await accounts.authenticate(req, res, body, throttle));

@@ -8,16 +8,27 @@
   font-variant-numeric: tabular-nums;
 }
 html[data-theme="light"] #editor-comments { --ec-warn: #98450d; }
-.ec-heading, .ec-filters, .ec-filter, .ec-meta, .ec-actions, .ec-pages {
+.ec-heading, .ec-filters, .ec-filter, .ec-meta, .ec-actions, .ec-pages, .ec-sections, .ec-board {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
 }
-.ec-back, .ec-hint, .ec-meta time, .ec-actions span, .ec-pages span, span.ec-source {
+.ec-sections, .ec-board, .ec-hint, .ec-meta time, .ec-actions span, .ec-pages span, span.ec-source {
   color: var(--muted);
   font-size: .8125rem;
 }
+.ec-sections { gap: 4px; }
+.ec-sections a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-weight: 500;
+}
+.ec-sections a[aria-current] { color: var(--accent); background: var(--ec-tint); }
+.ec-sections .ec-back { padding-left: 0; margin-right: auto; }
 .ec-heading { justify-content: space-between; margin: 12px 0 20px; }
 .ec-heading h1 {
   font-size: clamp(2rem, 4vw, 3rem);
@@ -98,6 +109,9 @@ html[data-theme="light"] #editor-comments { --ec-warn: #98450d; }
   background: var(--ec-tint);
 }
 .ec-avatar.ec-guest { color: var(--muted); background: var(--panel); }
+.ec-board { margin-top: 14px; gap: 6px 10px; }
+.ec-board strong { padding: 2px 9px; border-radius: 6px; background: var(--panel); color: var(--text); font-weight: 550; }
+.ec-board + .ec-source { margin-top: 6px; }
 .ec-source { display: block; width: fit-content; margin: 10px 0; font-size: .875rem; color: var(--accent); }
 a.ec-source:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ec-item blockquote {
@@ -113,6 +127,7 @@ a.ec-source:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ec-pages { justify-content: center; margin-top: 22px; gap: 12px; }
 @media (max-width: 640px) {
   #editor-comments { width: calc(100% - 32px); margin-top: 18px; }
+  .ec-sections a { min-height: 44px; padding-inline: 9px; }
   .ec-heading { margin-bottom: 14px; }
   .ec-filters { gap: 6px; border: 0; }
   .ec-filter { padding: 7px 10px; min-height: 42px; border: 1px solid var(--line); border-radius: 10px; font-size: .8125rem; }
@@ -122,4 +137,7 @@ a.ec-source:hover { text-decoration: underline; text-underline-offset: 3px; }
   .ec-meta time { order: 1; width: 100%; }
   #editor-comments button.button { min-height: 44px; padding-inline: 11px; }
   .ec-actions, .ec-pages { gap: 8px; }
+}
+@media (max-width: 365px) {
+  .ec-sections .ec-back { flex-basis: 100%; }
 }

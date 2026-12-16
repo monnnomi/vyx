@@ -12,7 +12,7 @@ const date = (ms) => new Date(ms + SHIFT).toISOString().slice(0, 10);
 const periods = new Map([["today", 1], ["yesterday", 1], ["7d", 7], ["30d", 30], ["365d", 365]]);
 const sources = new Set(["direct", "internal", "google", "yandex", "telegram", "social", "ai", "search", "other"]);
 const fields = new Set(["event", "visitor", "view", "path", "source", "seconds", "depth", "partner"]);
-const pages = /^\/(?:index\.html|privacy|disclosure|terms|about|api-access|search|(?:news|reviews|guides|tools)(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?|categories\/[a-z0-9]+(?:-[a-z0-9]+)*)?$/;
+const pages = /^\/(?:index\.html|privacy|disclosure|terms|about|api-access|forum|search|(?:news|reviews|guides|tools)(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?|categories\/[a-z0-9]+(?:-[a-z0-9]+)*)?$/;
 const identifier = (v) => typeof v === "string" && /^[a-f0-9]{32}$/.test(v);
 const hash = (id) => createHash("sha256").update(id).digest().subarray(0, 16);
 const flags = {

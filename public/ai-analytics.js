@@ -4,9 +4,11 @@
   try {
     if (JSON.parse(config?.textContent)?.enabled !== true) return;
   } catch { return; }
-  const path = location.pathname === "/index.html" ? "/" : location.pathname;
+  // Count forum views together, without sending topic IDs or branch names.
+  const path = location.pathname.startsWith("/forum/") ? "/forum"
+    : location.pathname === "/index.html" ? "/" : location.pathname;
   // Never send arbitrary URLs, even if a private page accidentally includes this script.
-  if (!/^\/(?:(?:news|guides|reviews|tools|categories)(?:\/[a-z0-9-]{1,100})?|api-access|search|about|terms|privacy|disclosure)?$/.test(path)) return;
+  if (!/^\/(?:(?:news|guides|reviews|tools|categories)(?:\/[a-z0-9-]{1,100})?|api-access|forum|search|about|terms|privacy|disclosure)?$/.test(path)) return;
 
   const consentKey = "vyx-analytics-consent-v2";
   const oldKey = "vyx-analytics-consent-v1";

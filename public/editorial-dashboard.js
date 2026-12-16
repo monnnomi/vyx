@@ -7,7 +7,7 @@
   const types = { news: "Новости", review: "Обзоры", guide: "Гайды", tool: "Инструменты", category: "Категории" };
   const sources = { direct:"Прямые и без источника", internal:"Внутри VYX", google:"Google", yandex:"Яндекс",
     telegram:"Telegram", social:"Социальные сети", ai:"ИИ-сервисы", search:"Другие поисковики", other:"Другие сайты" };
-  const places = { "/":"Главная", "/news":"Новости", "/reviews":"Обзоры", "/guides":"Гайды", "/tools":"Инструменты", "/api-access":"API-доступ", "/search":"Поиск", "/terms":"Условия", "/privacy":"Конфиденциальность", "/about":"О VYX", "/disclosure":"Партнёрские ссылки" };
+  const places = { "/":"Главная", "/news":"Новости", "/reviews":"Обзоры", "/guides":"Гайды", "/tools":"Инструменты", "/api-access":"API-доступ", "/forum":"Форум", "/search":"Поиск", "/terms":"Условия", "/privacy":"Конфиденциальность", "/about":"О VYX", "/disclosure":"Партнёрские ссылки" };
   const paths = { overview:"M3 19V5M3 19H21M6 14l4-5 4 3 6-7", content:"M6 3H18V21H6ZM9 8h6M9 12h6M9 16h4",
     audience:"M14 21v-2a6 6 0 0 0-12 0v2M12 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 4a3 3 0 0 1 0 6M16 14q6 0 6 7",
     partners:"M9 15l6-6M7 11 4 14a4 4 0 0 0 6 6l3-3M11 7l3-3a4 4 0 0 1 6 6l-3 3",

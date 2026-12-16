@@ -1,3 +1,6 @@
+import { createReaderAccounts } from "./reader-accounts.js";
+import { createReaderForum, isForumPath } from "./reader-forum.js";
+import { forumPage } from "./reader-forum-pages.js";
 import { createReaderComments } from "./reader-comments.js";
 import { createEditorialAnalytics } from "./editorial-analytics.js";
 import {
@@ -76,7 +79,9 @@ export function createEditorialHandler({
   const salt = randomBytes(32).toString("hex"),
     buckets = new Map();
   const analytics = createEditorialAnalytics(store, analyticsOptions);
-  const comments = createReaderComments(store);
+  const accounts = createReaderAccounts(store.db);
+  const comments = createReaderComments(store, accounts);
+  const forum = createReaderForum(store, accounts);
   const images = createImageVariants(store.root, imageOptions);
   function throttle(req, key, max, seconds = 60) {
     const fingerprint = createHash("sha256")
@@ -155,7 +160,7 @@ export function createEditorialHandler({
       path = url.pathname;
     const trimmed = path.replace(/\/+$/, "");
     if (path !== trimmed && trimmed && ["GET", "HEAD"].includes(req.method) &&
-      (/^\/(news|reviews|guides|tools|categories)\/[^/]+$/.test(trimmed) ||
+      (isForumPath(trimmed) || /^\/(news|reviews|guides|tools|categories)\/[^/]+$/.test(trimmed) ||
        ["/news", "/reviews", "/guides", "/tools", "/api-access", "/search", "/about", "/privacy", "/terms", "/disclosure"].includes(trimmed))) {
       move(res, trimmed + url.search);
       return true;
@@ -181,8 +186,10 @@ export function createEditorialHandler({
         "/api/editorial",
         "/api/analytics",
         "/api/comments",
+        "/api/forum",
         "/llms.txt",
       ].includes(path) &&
+      !isForumPath(path) &&
       !/^\/(news|reviews|guides|tools|categories)\/[^/]+$/.test(path) &&
       !path.startsWith("/go/") &&
       !path.startsWith("/editorial-media/")
@@ -193,6 +200,10 @@ export function createEditorialHandler({
       "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data:; connect-src 'self'; media-src 'self' https:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
     );
     try {
+      if (path === "/api/forum") {
+        await forum.handle(req, res, url, throttle, input);
+        return true;
+      }
       if (path === "/api/comments") {
         await comments.handle(req, res, url, throttle, input);
         return true;
@@ -204,6 +215,10 @@ export function createEditorialHandler({
       if (path === "/api/editorial") {
         const user = await authenticate(req);
         throttle(req, "editor:" + user.id, 180);
+        if (url.searchParams.get("action") === "forum") {
+          await forum.handle(req, res, url, throttle, input, true);
+          return true;
+        }
         if (url.searchParams.get("action") === "comments") {
           await comments.handle(req, res, url, throttle, input, true);
           return true;
@@ -218,6 +233,7 @@ export function createEditorialHandler({
             records: store.all(),
             stats: store.stats(),
             reportedComments: comments.reportCount(),
+            reportedForum: forum.reportCount(),
             user: { name: user.name },
             statuses,
           });
@@ -394,6 +410,19 @@ export function createEditorialHandler({
         move(res, destination, 302);
         return true;
       }
+      if (isForumPath(path)) {
+        const model = forum.page(url);
+        const board = model.boards.find(b => b.slug === model.board);
+        const name = model.topic?.title || (board ? board.name + " — форум" : "Форум о нейросетях");
+        const number = model.page > 1 ? " — страница " + model.page : "";
+        respond(req, res, 200, "text/html", page(name + number + " | VYX", forumPage(model), {
+          active: "/forum",
+          path: path + (model.page > 1 ? "?page=" + model.page : ""),
+          description: board?.description || "Вопросы и опыт читателей VYX. Обсуждайте GPT, Claude, DeepSeek, Gemini и локальные модели.",
+          noindex: path !== "/forum" || model.page > 1,
+        }), "no-store");
+        return true;
+      }
       if (path === "/admin") {
         move(res, "/editor", 302);
         return true;
@@ -401,18 +430,18 @@ export function createEditorialHandler({
       if (path === "/editor") {
         const section = url.searchParams.get("section");
         const dashboard = section === "analytics";
-        const moderation = section === "comments";
+        const moderation = section === "comments" || section === "forum";
         const body = moderation
           ? '<link rel="stylesheet" href="/editorial-comments.css"><div id="editor-comments" class="editor-shell"><p role="status">Проверяем права редактора…</p></div><script defer src="/editorial-comments.js"></script>'
           : dashboard
           ? '<link rel="stylesheet" href="/editorial-dashboard.css"><div id="vyx-dashboard" class="va"><p role="status">Загружаем статистику…</p></div><script defer src="/editorial-dashboard.js"></script>'
-          : '<div class="editor-shell"><header class="editor-toolbar"><div><p class="eyebrow">VYX / Редакция</p><h1>Управление контентом</h1></div><div class="editor-links"><a class="button secondary" href="/editor?section=comments" data-moderation>Комментарии</a><a class="button secondary" href="/editor?section=analytics">Аналитика ↗</a><a class="text-link" href="/">Открыть сайт</a></div></header><div id="editor-root"><p role="status">Проверяем права редактора…</p></div></div><script defer src="/editorial-admin.js"></script>';
+          : '<div class="editor-shell"><header class="editor-toolbar"><div><p class="eyebrow">VYX / Редакция</p><h1>Управление контентом</h1></div><div class="editor-links"><a class="button secondary" href="/editor?section=comments" data-moderation>Комментарии</a><a class="button secondary" href="/editor?section=forum" data-forum-moderation>Форум</a><a class="button secondary" href="/editor?section=analytics">Аналитика ↗</a><a class="text-link" href="/">Открыть сайт</a></div></header><div id="editor-root"><p role="status">Проверяем права редактора…</p></div></div><script defer src="/editorial-admin.js"></script>';
         respond(
           req,
           res,
           200,
           "text/html",
-          page(moderation ? "Комментарии VYX" : dashboard ? "Аналитика VYX" : "Редакция VYX", body, { noindex: true }),
+          page(section === "forum" ? "Форум VYX" : moderation ? "Комментарии VYX" : dashboard ? "Аналитика VYX" : "Редакция VYX", body, { noindex: true }),
           "private,no-store",
         );
         return true;
@@ -494,8 +523,8 @@ export function createEditorialHandler({
       if (legal[path]) {
         const [title, intro, heading, text] = legal[path];
         const readers = {
-          "/privacy": "<h2>Комментарии и аккаунты читателей</h2><p>Комментарий, время отправки и логин или гостевой псевдоним видны всем. Пароль хранится в виде защищённого хеша. Электронная почта для регистрации не нужна. VYX хранит отметки «Нравится» для материалов и комментариев. Публично видно только их количество. Для входа и управления гостевыми комментариями и отметками VYX использует отдельные служебные cookie на 30 дней. Гостевой псевдоним различается в разных обсуждениях. После очистки или истечения срока действия гостевой cookie удалить свой гостевой комментарий или снять такую отметку не получится. Жалобы поступают редакции.</p>",
-          "/terms": "<h2>Обсуждения</h2><p>Обсуждайте материал без рекламы, ссылок, спама и оскорблений. Не публикуйте личные данные и не выдавайте себя за других. Автор может удалить свой комментарий, а редакция — скрыть нарушающий правила. Для обращения к редакции нажмите «Пожаловаться» под сообщением.</p>",
+          "/privacy": "<h2>Комментарии и аккаунты читателей</h2><p>Комментарий, время отправки и логин или гостевой псевдоним видны всем. Пароль хранится в виде защищённого хеша. Электронная почта для регистрации не нужна. VYX хранит отметки «Нравится» для материалов и комментариев. Публично видно только их количество. Для входа и управления гостевыми комментариями и отметками VYX использует отдельные служебные cookie на 30 дней. Гостевой псевдоним различается в разных обсуждениях. После очистки или истечения срока действия гостевой cookie удалить свой гостевой комментарий или снять такую отметку не получится. Жалобы поступают редакции.</p><h2>Форум</h2><p>Темы и ответы открыты для чтения всем. При публикации видны ваш логин, текст и время отправки. Жалобы видны редакции.</p>",
+          "/terms": "<h2>Обсуждения</h2><p>Обсуждайте материал без рекламы, ссылок, спама и оскорблений. Не публикуйте личные данные и не выдавайте себя за других. Автор может удалить свой комментарий, а редакция — скрыть нарушающий правила. Для обращения к редакции нажмите «Пожаловаться» под сообщением.</p><h2>Форум</h2><p>Чтобы создать тему или ответить, войдите в аккаунт читателя VYX. Выбирайте подходящую ветку и придерживайтесь правил обсуждения. Автор может удалить свой ответ или свою тему вместе с ответами. Редакция может скрыть сообщение или тему целиком.</p>",
         };
         respond(
           req,
@@ -665,7 +694,7 @@ export function createEditorialHandler({
         res.destroy();
         return true;
       }
-      if (path === "/api/editorial" || path === "/api/analytics" || path === "/api/comments") {
+      if (path === "/api/editorial" || path === "/api/analytics" || path === "/api/comments" || path === "/api/forum") {
         handleError(res, error);
         return true;
       }

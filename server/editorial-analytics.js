@@ -9,7 +9,7 @@ export function editorialAnalyticsConfig(env = process.env) {
   return { enabled: env.NODE_ENV === "production" && env.VYX_ANALYTICS_DISABLED !== "1" };
 }
 
-const staticPages = new Set(["/", "/news", "/reviews", "/guides", "/tools", "/api-access",
+const staticPages = new Set(["/", "/news", "/reviews", "/guides", "/tools", "/api-access", "/forum",
   "/search", "/about", "/privacy", "/terms", "/disclosure"]);
 const periods = new Set(["today", "yesterday", "7d", "30d", "365d"]);
 const pathFor = r => "/" + sections[r.kind] + "/" + r.slug;

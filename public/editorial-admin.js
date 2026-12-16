@@ -38,6 +38,19 @@
     selected = null,
     dirty = false,
     busy = false;
+  function applyState(state) {
+    records = state.records;
+    stats = state.stats;
+    for (const [selector, section, label, reports] of [
+      ["[data-moderation]", "comments", "Комментарии", state.reportedComments],
+      ["[data-forum-moderation]", "forum", "Форум", state.reportedForum],
+    ]) {
+      const link = document.querySelector(selector);
+      if (!link) continue;
+      link.textContent = reports ? label + " · жалобы " + reports : label;
+      link.href = "/editor?section=" + section + (reports ? "&filter=reported" : "");
+    }
+  }
   async function request(value, action) {
     const response = await fetch(
       "/api/editorial" + (action ? "?action=" + action : ""),
@@ -355,9 +368,7 @@
     button.disabled = true;
     try {
       const result = await request({ action: "save", record });
-      const state = await request();
-      records = state.records;
-      stats = state.stats;
+      applyState(await request());
       selected = result.record;
       render();
       notice("Сохранено. Статус — " + labels[selected.status] + ".");
@@ -381,13 +392,7 @@
   });
   request()
     .then((result) => {
-      records = result.records;
-      stats = result.stats;
-      const link = document.querySelector("[data-moderation]");
-      if (link && result.reportedComments) {
-        link.textContent = "Комментарии · жалобы " + result.reportedComments;
-        link.href = "/editor?section=comments&filter=reported";
-      }
+      applyState(result);
       render();
     })
     .catch((error) => {

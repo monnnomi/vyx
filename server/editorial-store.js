@@ -157,7 +157,7 @@ export function validateRecord(input) {
       const [label, path, ...rest] = line.split("|");
       return (
         !label?.trim() ||
-        !["/news", "/reviews", "/guides", "/tools", "/api-access", "/search", "/about"].includes(
+        !["/news", "/reviews", "/guides", "/tools", "/api-access", "/forum", "/search", "/about"].includes(
           path?.trim(),
         ) ||
         rest.length
@@ -166,7 +166,7 @@ export function validateRecord(input) {
   )
     fail(
       400,
-      "Меню задаётся строками Название|/адрес. Допустимы /news, /reviews, /guides, /tools, /api-access, /search, /about.",
+      "Меню задаётся строками Название|/адрес. Допустимы /news, /reviews, /guides, /tools, /api-access, /forum, /search, /about.",
     );
   if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email))
     fail(400, "Проверьте контактный email.");

@@ -12,6 +12,7 @@
     changes = new BroadcastChannel("vyx-reader-session");
     changes.onmessage = () => {
       pendingSession = true;
+      if (!writing) document.querySelector(".reader-dialog[data-sign-out][open]")?.close();
       syncSession();
     };
   } catch { /* The server also checks the active author at submission. */ }
@@ -99,13 +100,13 @@
   function showAccount(register = false) {
     if (writing) return;
     if (!ready) return refresh().then(() => { if (ready) showAccount(register); });
-    const signOut = Boolean(user);
+    const signOut = user?.login;
     const action = signOut ? "logout" : register ? "register" : "login";
     const { dialog, body, footer } = modal(
       signOut ? "Ваш аккаунт" : register ? "Регистрация в VYX" : "Вход в VYX",
       signOut ? "Выйти" : register ? "Создать аккаунт" : "Войти",
       async () => {
-        const credentials = signOut ? {} : {
+        const credentials = signOut ? { asLogin: signOut } : {
           login: body.querySelector("[name=login]").value.trim(),
           password: body.querySelector("[name=password]").value,
         };
@@ -120,6 +121,7 @@
       },
     );
     if (signOut) {
+      dialog.dataset.signOut = "";
       body.append(element("p", "rc-name", user.login), element("p", "rc-hint", "После выхода можно комментировать как гость."));
     } else {
       body.innerHTML = `
@@ -176,6 +178,14 @@
   account.hidden = false;
   account.setAttribute("aria-haspopup", "dialog");
   account.onclick = () => showAccount();
+  document.addEventListener("vyx:login", async event => {
+    // A fast click may precede the initial session lookup. A member can already
+    // continue in the forum composer when refresh() announces their identity.
+    if (!ready) await refresh();
+    if (ready && !user && !document.querySelector(".reader-dialog[open]"))
+      showAccount(Boolean(event.detail?.register));
+  });
+  document.addEventListener("vyx:refresh", () => refresh());
   let field, send, speaker, message, status, list, more, count, retry, quote;
 
   function identity(value) {
@@ -188,6 +198,8 @@
     account.textContent = user ? user.login : "Войти";
     account.title = user ? "Аккаунт · " + user.login : "Вход или регистрация";
     account.classList.toggle("is-member", Boolean(user));
+    account.dataset.readerReady = "true";
+    document.dispatchEvent(new CustomEvent("vyx:reader", { detail: { user } }));
     if (!section) return;
     section.querySelector(".rc-cookie-note").hidden = !!user || navigator.cookieEnabled !== false;
     speaker.replaceChildren(avatar(user?.login, !user), element("strong", "rc-name", user?.login || "Гость"));

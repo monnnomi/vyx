@@ -123,20 +123,38 @@
       body.append(element("p", "rc-name", user.login), element("p", "rc-hint", "После выхода можно комментировать как гость."));
     } else {
       body.innerHTML = `
-        <label>Логин<input name="login" required minlength="3" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus></label>
+        <label>Логин<input name="login" required minlength="3" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
         <label>Пароль<input name="password" type="password" required minlength="10" maxlength="128"></label>
       `;
+      const login = body.querySelector("[name=login]");
       const pass = body.querySelector("[name=password]");
-      pass.autocomplete = register ? "new-password" : "current-password";
       if (register) {
+        login.autofocus = true;
+        pass.autocomplete = "new-password";
         const hint = element("p", "rc-hint", "От 3 до 24 знаков. Начните с буквы. Можно использовать кириллицу или латиницу, цифры, дефис и подчёркивание.");
         hint.id = "rc-login-help";
         body.querySelector("label").after(hint);
-        body.querySelector("[name=login]").setAttribute("aria-describedby", hint.id);
+        login.setAttribute("aria-describedby", hint.id);
         const info = element("p", "rc-hint", "От 10 до 128 символов. Сохраните пароль. Восстановления по почте нет.");
         info.id = "rc-password-help";
         pass.setAttribute("aria-describedby", info.id);
         body.append(info);
+      } else {
+        // Keep saved credentials for other VYX forms out of the initial dialog.
+        // The close button takes initial focus. Tab or a tap enables normal input.
+        login.form.autocomplete = login.autocomplete = pass.autocomplete = "off";
+        login.readOnly = pass.readOnly = true;
+        function startEntry() {
+          if (!login.readOnly) return;
+          login.value = pass.value = "";
+          login.readOnly = pass.readOnly = false;
+        }
+        for (const input of [login, pass]) {
+          input.addEventListener("pointerdown", startEntry, { once: true });
+          input.addEventListener("focus", startEntry, { once: true });
+        }
+        // Read-only inputs do not participate in native required-field checks.
+        login.form.querySelector("[type=submit]").addEventListener("click", startEntry, { once: true });
       }
       const reveal = button("Показать пароль", () => {
         pass.type = pass.type === "password" ? "text" : "password";

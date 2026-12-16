@@ -1,0 +1,125 @@
+/* Private discussion queue, shared VYX theme and typography. */
+#editor-comments {
+  --ec-warn: #ffc486;
+  --ec-tint: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  width: min(940px, calc(100% - 60px));
+  margin-bottom: 96px;
+  font-size: .9375rem;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme="light"] #editor-comments { --ec-warn: #98450d; }
+.ec-heading, .ec-filters, .ec-filter, .ec-meta, .ec-actions, .ec-pages {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ec-back, .ec-hint, .ec-meta time, .ec-actions span, .ec-pages span, span.ec-source {
+  color: var(--muted);
+  font-size: .8125rem;
+}
+.ec-heading { justify-content: space-between; margin: 12px 0 20px; }
+.ec-heading h1 {
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 550;
+  letter-spacing: -.055em;
+  overflow-wrap: anywhere;
+}
+#editor-comments button.button {
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 14px;
+  font-size: .8125rem;
+  background: var(--surface);
+  transform: none;
+}
+.ec-heading svg { width: 18px; height: 18px; }
+#editor-comments button.button:hover, .ec-filter:hover, .ec-back:hover { color: var(--accent); }
+#editor-comments button.button:hover { border-color: var(--accent); }
+.ec-filters { gap: 6px 26px; border-bottom: 1px solid var(--line); scroll-margin-top: 16px; }
+.ec-filter {
+  gap: 8px;
+  min-height: 46px;
+  padding: 10px 0;
+  background: transparent;
+  border-bottom: 2px solid transparent;
+  font-size: .9rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.ec-filter[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+.ec-filter span, .ec-flag {
+  border-radius: 2rem;
+  font-size: .75rem;
+  line-height: 1.5;
+  padding: 2px 8px;
+  background: var(--panel);
+}
+.ec-filter[aria-pressed=true] span { background: var(--ec-tint); }
+.ec-flag, .ec-filter[data-filter=reported].ec-attention span {
+  color: var(--ec-warn);
+  background: color-mix(in srgb, currentColor 11%, var(--surface));
+  font-weight: 550;
+}
+.ec-flag { margin-inline-start: auto; }
+.ec-feedback:not(:empty) {
+  padding: 12px 15px;
+  margin-top: 16px;
+  background: var(--ec-tint);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+.ec-hint { margin: 18px 0 12px; }
+.ec-results .empty-state { margin-top: 24px; padding: 72px 18px; }
+.ec-results .empty-state p { text-wrap: balance; }
+.ec-item {
+  margin-bottom: 14px;
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+  scroll-margin-top: 16px;
+}
+.ec-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.ec-meta h2 { font-size: 1rem; font-weight: 590; letter-spacing: -.02em; }
+.ec-avatar {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  font-size: .875rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--ec-tint);
+}
+.ec-avatar.ec-guest { color: var(--muted); background: var(--panel); }
+.ec-source { display: block; width: fit-content; margin: 10px 0; font-size: .875rem; color: var(--accent); }
+a.ec-source:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ec-item blockquote {
+  margin: 14px 0;
+  padding: 6px 14px;
+  border-left: 2px solid var(--accent);
+  color: var(--muted);
+  font-size: .875rem;
+}
+.ec-item blockquote strong { font-weight: 550; color: var(--text); }
+.ec-text, .ec-item blockquote p { white-space: pre-wrap; unicode-bidi: plaintext; }
+.ec-actions { margin-top: 16px; }
+.ec-pages { justify-content: center; margin-top: 22px; gap: 12px; }
+@media (max-width: 640px) {
+  #editor-comments { width: calc(100% - 32px); margin-top: 18px; }
+  .ec-heading { margin-bottom: 14px; }
+  .ec-filters { gap: 6px; border: 0; }
+  .ec-filter { padding: 7px 10px; min-height: 42px; border: 1px solid var(--line); border-radius: 10px; font-size: .8125rem; }
+  .ec-filter[aria-pressed=true] { background: var(--ec-tint); }
+  .ec-item { padding: 16px; border-radius: 14px; }
+  .ec-meta { gap: 6px 8px; }
+  .ec-meta time { order: 1; width: 100%; }
+  #editor-comments button.button { min-height: 44px; padding-inline: 11px; }
+  .ec-actions, .ec-pages { gap: 8px; }
+}

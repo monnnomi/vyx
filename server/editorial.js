@@ -1,3 +1,4 @@
+import { createReaderComments } from "./reader-comments.js";
 import { createEditorialAnalytics } from "./editorial-analytics.js";
 import {
   createEditorialStore,
@@ -75,6 +76,7 @@ export function createEditorialHandler({
   const salt = randomBytes(32).toString("hex"),
     buckets = new Map();
   const analytics = createEditorialAnalytics(store, analyticsOptions);
+  const comments = createReaderComments(store);
   const images = createImageVariants(store.root, imageOptions);
   function throttle(req, key, max, seconds = 60) {
     const fingerprint = createHash("sha256")
@@ -107,14 +109,16 @@ export function createEditorialHandler({
       !String(req.headers["content-type"] || "").startsWith("application/json")
     )
       fail(415, "Отправьте JSON.");
-    let raw = "";
+    const chunks = [];
+    let size = 0;
     for await (const chunk of req) {
-      raw += chunk;
-      if (Buffer.byteLength(raw) > limit)
-        fail(413, "Материал слишком большой.");
+      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      size += bytes.length;
+      if (size > limit) fail(413, "Материал слишком большой.");
+      chunks.push(bytes);
     }
     try {
-      return JSON.parse(raw);
+      return JSON.parse(Buffer.concat(chunks).toString("utf8"));
     } catch {
       fail(400, "Некорректный JSON.");
     }
@@ -176,6 +180,7 @@ export function createEditorialHandler({
         "/admin",
         "/api/editorial",
         "/api/analytics",
+        "/api/comments",
         "/llms.txt",
       ].includes(path) &&
       !/^\/(news|reviews|guides|tools|categories)\/[^/]+$/.test(path) &&
@@ -188,6 +193,10 @@ export function createEditorialHandler({
       "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data:; connect-src 'self'; media-src 'self' https:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
     );
     try {
+      if (path === "/api/comments") {
+        await comments.handle(req, res, url, throttle, input);
+        return true;
+      }
       if (path === "/api/analytics") {
         await analytics.collect(req, res, throttle, input, url);
         return true;
@@ -195,6 +204,10 @@ export function createEditorialHandler({
       if (path === "/api/editorial") {
         const user = await authenticate(req);
         throttle(req, "editor:" + user.id, 180);
+        if (url.searchParams.get("action") === "comments") {
+          await comments.handle(req, res, url, throttle, input, true);
+          return true;
+        }
         if (req.method === "GET") {
           if (url.searchParams.get("action") === "analytics") {
             throttle(req, "dashboard:" + user.id, 30);
@@ -204,6 +217,7 @@ export function createEditorialHandler({
           json(res, 200, {
             records: store.all(),
             stats: store.stats(),
+            reportedComments: comments.reportCount(),
             user: { name: user.name },
             statuses,
           });
@@ -385,16 +399,20 @@ export function createEditorialHandler({
         return true;
       }
       if (path === "/editor") {
-        const dashboard = url.searchParams.get("section") === "analytics";
-        const body = dashboard
+        const section = url.searchParams.get("section");
+        const dashboard = section === "analytics";
+        const moderation = section === "comments";
+        const body = moderation
+          ? '<link rel="stylesheet" href="/editorial-comments.css"><div id="editor-comments" class="editor-shell"><p role="status">Проверяем права редактора…</p></div><script defer src="/editorial-comments.js"></script>'
+          : dashboard
           ? '<link rel="stylesheet" href="/editorial-dashboard.css"><div id="vyx-dashboard" class="va"><p role="status">Загружаем статистику…</p></div><script defer src="/editorial-dashboard.js"></script>'
-          : '<div class="editor-shell"><header class="editor-toolbar"><div><p class="eyebrow">VYX / Редакция</p><h1>Управление контентом</h1></div><div class="editor-links"><a class="button secondary" href="/editor?section=analytics">Аналитика ↗</a><a class="text-link" href="/">Открыть сайт</a></div></header><div id="editor-root"><p role="status">Проверяем права редактора…</p></div></div><script defer src="/editorial-admin.js"></script>';
+          : '<div class="editor-shell"><header class="editor-toolbar"><div><p class="eyebrow">VYX / Редакция</p><h1>Управление контентом</h1></div><div class="editor-links"><a class="button secondary" href="/editor?section=comments" data-moderation>Комментарии</a><a class="button secondary" href="/editor?section=analytics">Аналитика ↗</a><a class="text-link" href="/">Открыть сайт</a></div></header><div id="editor-root"><p role="status">Проверяем права редактора…</p></div></div><script defer src="/editorial-admin.js"></script>';
         respond(
           req,
           res,
           200,
           "text/html",
-          page(dashboard ? "Аналитика VYX" : "Редакция VYX", body, { noindex: true }),
+          page(moderation ? "Комментарии VYX" : dashboard ? "Аналитика VYX" : "Редакция VYX", body, { noindex: true }),
           "private,no-store",
         );
         return true;
@@ -475,6 +493,10 @@ export function createEditorialHandler({
       };
       if (legal[path]) {
         const [title, intro, heading, text] = legal[path];
+        const readers = {
+          "/privacy": "<h2>Комментарии и аккаунты читателей</h2><p>Комментарий, время отправки и логин или гостевой псевдоним видны всем. Пароль хранится в виде защищённого хеша. Электронная почта для регистрации не нужна. Для входа и управления гостевыми сообщениями VYX использует отдельные служебные cookie на 30 дней. Гостевой псевдоним различается в разных обсуждениях. Если очистить cookie, доступ к удалению гостевых комментариев пропадёт. Жалобы поступают редакции.</p>",
+          "/terms": "<h2>Обсуждения</h2><p>Обсуждайте материал без рекламы, ссылок, спама и оскорблений. Не публикуйте личные данные и не выдавайте себя за других. Автор может удалить свой комментарий, а редакция — скрыть нарушающий правила. Для обращения к редакции нажмите «Пожаловаться» под сообщением.</p>",
+        };
         respond(
           req,
           res,
@@ -482,7 +504,7 @@ export function createEditorialHandler({
           "text/html",
           page(
             title + " | VYX",
-            `<article class="legal"><h1>${title}</h1><p>${intro}</p><h2>${heading}</h2><p>${text}</p></article>`,
+            `<article class="legal"><h1>${title}</h1><p>${intro}</p><h2>${heading}</h2><p>${text}</p>${readers[path] || ""}</article>`,
             {description:intro},
           ),
         );
@@ -576,7 +598,7 @@ export function createEditorialHandler({
           "text/html",
           page(
             (record.data.seoTitle || record.data.title) + " | VYX",
-            article(record, records),
+            article(record, records, { discussion: ["news", "guide", "review"].includes(kind) }),
             {
               description: record.data.seoDescription || record.data.summary,
               schema,
@@ -643,7 +665,7 @@ export function createEditorialHandler({
         res.destroy();
         return true;
       }
-      if (path === "/api/editorial" || path === "/api/analytics") {
+      if (path === "/api/editorial" || path === "/api/analytics" || path === "/api/comments") {
         handleError(res, error);
         return true;
       }

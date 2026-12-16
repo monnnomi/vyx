@@ -383,6 +383,11 @@
     .then((result) => {
       records = result.records;
       stats = result.stats;
+      const link = document.querySelector("[data-moderation]");
+      if (link && result.reportedComments) {
+        link.textContent = "Комментарии · жалобы " + result.reportedComments;
+        link.href = "/editor?section=comments&filter=reported";
+      }
       render();
     })
     .catch((error) => {

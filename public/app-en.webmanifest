@@ -1,0 +1,34 @@
+{
+  "id": "/",
+  "name": "VYX",
+  "short_name": "VYX",
+  "description": "AI news, practical guides, reviews and tools from VYX.",
+  "lang": "en",
+  "start_url": "/en/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0f",
+  "theme_color": "#0a0a0f",
+  "icons": [
+    {
+      "src": "/ai-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "News",
+      "url": "/en/news"
+    },
+    {
+      "name": "Reviews",
+      "url": "/en/reviews"
+    },
+    {
+      "name": "Guides",
+      "url": "/en/guides"
+    }
+  ]
+}

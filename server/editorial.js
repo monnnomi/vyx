@@ -1,6 +1,9 @@
 import { createReaderAccounts } from "./reader-accounts.js";
 import { createReaderForum, isForumPath } from "./reader-forum.js";
-import { forumPage } from "./reader-forum-pages.js";
+import { withLanguage, isEnglish, isReaderPath, localPath, tr } from "./editorial-language.js";
+import { createEditions, linksFor, bilingualSitemap } from "./editorial-editions.js";
+import { englishInfo, englishPages } from "./editorial-en.js";
+import { forumPage, localizeForum } from "./reader-forum-pages.js";
 import { createReaderComments } from "./reader-comments.js";
 import { createEditorialAnalytics } from "./editorial-analytics.js";
 import {
@@ -34,7 +37,7 @@ import { pipeline } from "node:stream/promises";
 import { join } from "node:path";
 import { randomUUID, createHash, randomBytes } from "node:crypto";
 import { validMediaBytes } from "./media.js";
-import { collectionSchema, publicationSchema, sitemapEntries, llmsIndex } from "./editorial-seo.js";
+import { collectionSchema, publicationSchema, llmsIndex } from "./editorial-seo.js";
 import {apiAccessPage} from './api-access.js';
 import { createImageVariants, parseVariant } from "./editorial-images.js";
 
@@ -78,6 +81,7 @@ export function createEditorialHandler({
 } = {}) {
   const salt = randomBytes(32).toString("hex"),
     buckets = new Map();
+  const editions = createEditions(store);
   const analytics = createEditorialAnalytics(store, analyticsOptions);
   const accounts = createReaderAccounts(store.db);
   const comments = createReaderComments(store, accounts);
@@ -155,14 +159,32 @@ export function createEditorialHandler({
     res.setHeader("Cache-Control", "no-store");
     res.end();
   };
-  async function handler(req, res) {
-    const url = new URL(req.url, "http://localhost"),
-      path = url.pathname;
+  function handler(req, res) {
+    const url = new URL(req.url, "http://localhost");
+    if (url.pathname === "/en") {
+      move(res, "/en/" + url.search);
+      return true;
+    }
+    const en = url.pathname.startsWith("/en/");
+    if (en) {
+      // Only public reading routes get an English path. Auth, analytics and
+      // write endpoints always keep their original, single set of URLs.
+      const raw = url.pathname.slice(3);
+      if (!["GET", "HEAD"].includes(req.method) || !isReaderPath(raw)) return false;
+      url.pathname = raw;
+    }
+    if (!isReaderPath(url.pathname)) return route(req, res, url);
+    const all = editions();
+    return withLanguage(en ? "en" : "ru", () => route(req, res, url),
+      { links: linksFor(url, all), available: all.en.paths });
+  }
+  async function route(req, res, url) {
+    const path = url.pathname;
     const trimmed = path.replace(/\/+$/, "");
     if (path !== trimmed && trimmed && ["GET", "HEAD"].includes(req.method) &&
       (isForumPath(trimmed) || /^\/(news|reviews|guides|tools|categories)\/[^/]+$/.test(trimmed) ||
        ["/news", "/reviews", "/guides", "/tools", "/api-access", "/search", "/about", "/privacy", "/terms", "/disclosure"].includes(trimmed))) {
-      move(res, trimmed + url.search);
+      move(res, (isEnglish() ? "/en" : "") + trimmed + url.search);
       return true;
     }
     if (
@@ -374,8 +396,11 @@ export function createEditorialHandler({
         else await pipeline(createReadStream(file, { start, end }), res);
         return true;
       }
-      const records = store.publicRecords(),
-        settings = records.find((r) => r.kind === "settings")?.data || {};
+      const all = editions();
+      const records = isEnglish() ? all.en.records : all.ru.records;
+      const settings = records.find((r) => r.kind === "settings")?.data || (isEnglish()
+        ? { summary: "AI news, hands-on guides, reviews and tools from VYX." } : {});
+      res.setHeader("Content-Language", tr("ru", "en"));
       const origin = appURL();
       const page = (title, body, options = {}) =>
         shell({
@@ -411,14 +436,14 @@ export function createEditorialHandler({
         return true;
       }
       if (isForumPath(path)) {
-        const model = forum.page(url);
+        const model = localizeForum(forum.page(url));
         const board = model.boards.find(b => b.slug === model.board);
-        const name = model.topic?.title || (board ? board.name + " — форум" : "Форум о нейросетях");
-        const number = model.page > 1 ? " — страница " + model.page : "";
+        const name = model.topic?.title || (board ? board.name + tr(" — форум", " forum") : tr("Форум о нейросетях", "AI discussion forum"));
+        const number = model.page > 1 ? tr(" — страница ", " – Page ") + model.page : "";
         respond(req, res, 200, "text/html", page(name + number + " | VYX", forumPage(model), {
           active: "/forum",
           path: path + (model.page > 1 ? "?page=" + model.page : ""),
-          description: board?.description || "Вопросы и опыт читателей VYX. Обсуждайте GPT, Claude, DeepSeek, Gemini и локальные модели.",
+          description: board?.description || tr("Вопросы и опыт читателей VYX. Обсуждайте GPT, Claude, DeepSeek, Gemini и локальные модели.", "Discuss GPT, Claude, DeepSeek, Gemini and local AI models with VYX readers. Ask questions and share practical advice."),
           noindex: path !== "/forum" || model.page > 1,
         }), "no-store");
         return true;
@@ -447,27 +472,14 @@ export function createEditorialHandler({
         return true;
       }
       if (path === "/sitemap.xml") {
-        const urls = sitemapEntries(records);
-        respond(
-          req,
-          res,
-          200,
-          "application/xml",
-          '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-            urls
-              .map(({path: p, modified}) => {
-                return `<url><loc>${esc(origin + p)}</loc>${modified ? `<lastmod>${esc(modified)}</lastmod>` : ""}</url>`;
-              })
-              .join("") +
-            "</urlset>",
-        );
+        respond(req, res, 200, "application/xml", bilingualSitemap(all, origin));
         return true;
       }
       if (path === "/api-access") {
         const api = apiAccessPage(records);
         respond(req, res, 200, "text/html", page(api.title, api.body, {
           description: api.description, active: "/api-access", noindex: !api.ready || url.searchParams.size > 0,
-          schema: {...api.schema, url: origin + path},
+          schema: {...api.schema, url: origin + localPath(path)},
         }));
         return true;
       }
@@ -490,11 +502,11 @@ export function createEditorialHandler({
           res,
           200,
           "application/rss+xml",
-          `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>VYX</title><link>${esc(origin)}</link><description>${esc(settings.summary)}</description><language>ru</language>${articles.map((r) => `<item><title>${esc(r.data.title)}</title><link>${esc(origin + recordPath(r))}</link><guid>${esc(origin + recordPath(r))}</guid><description>${esc(r.data.summary)}</description><pubDate>${new Date(r.publishedAt).toUTCString()}</pubDate></item>`).join("")}</channel></rss>`,
+          `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>VYX</title><link>${esc(isEnglish() ? origin + "/en/" : origin)}</link><description>${esc(settings.summary)}</description><language>${tr("ru", "en")}</language>${articles.map((r) => `<item><title>${esc(r.data.title)}</title><link>${esc(origin + recordPath(r))}</link><guid>${esc(origin + recordPath(r))}</guid><description>${esc(r.data.summary)}</description><pubDate>${new Date(r.publishedAt).toUTCString()}</pubDate></item>`).join("")}</channel></rss>`,
         );
         return true;
       }
-      const legal = {
+      const legal = isEnglish() ? englishInfo : {
         "/about": [
           "О VYX",
           "VYX — независимая платформа об искусственном интеллекте. Мы объединяем обзоры инструментов и практические инструкции. Материалы проходят редакторскую проверку.",
@@ -521,7 +533,7 @@ export function createEditorialHandler({
         ],
       };
       if (legal[path]) {
-        const [title, intro, heading, text] = legal[path];
+        const [title, intro, heading, text, more] = legal[path];
         const readers = {
           "/privacy": "<h2>Комментарии и аккаунты читателей</h2><p>Комментарий, время отправки и логин или гостевой псевдоним видны всем. Пароль хранится в виде защищённого хеша. Электронная почта для регистрации не нужна. VYX хранит отметки «Нравится» для материалов и комментариев. Публично видно только их количество. Для входа и управления гостевыми комментариями и отметками VYX использует отдельные служебные cookie на 30 дней. Гостевой псевдоним различается в разных обсуждениях. После очистки или истечения срока действия гостевой cookie удалить свой гостевой комментарий или снять такую отметку не получится. Жалобы поступают редакции.</p><h2>Форум</h2><p>Темы и ответы открыты для чтения всем. При публикации видны ваш логин, текст и время отправки. Жалобы видны редакции.</p>",
           "/terms": "<h2>Обсуждения</h2><p>Обсуждайте материал без рекламы, ссылок, спама и оскорблений. Не публикуйте личные данные и не выдавайте себя за других. Автор может удалить свой комментарий, а редакция — скрыть нарушающий правила. Для обращения к редакции нажмите «Пожаловаться» под сообщением.</p><h2>Форум</h2><p>Чтобы создать тему или ответить, войдите в аккаунт читателя VYX. Выбирайте подходящую ветку и придерживайтесь правил обсуждения. Автор может удалить свой ответ или свою тему вместе с ответами. Редакция может скрыть сообщение или тему целиком.</p>",
@@ -533,7 +545,7 @@ export function createEditorialHandler({
           "text/html",
           page(
             title + " | VYX",
-            `<article class="legal"><h1>${title}</h1><p>${intro}</p><h2>${heading}</h2><p>${text}</p>${readers[path] || ""}</article>`,
+            `<article class="legal"><h1>${title}</h1><p>${intro}</p><h2>${heading}</h2><p>${text}</p>${isEnglish() ? (more || "") : (readers[path] || "")}</article>`,
             {description:intro},
           ),
         );
@@ -546,7 +558,7 @@ export function createEditorialHandler({
           200,
           "text/html",
           page(
-            settings.seoTitle || "VYX — новости нейросетей, обзоры и гайды",
+            settings.seoTitle || tr("VYX — новости нейросетей, обзоры и гайды", "VYX – AI News, Reviews and Guides"),
             home(records, settings),
             {
               path: "/",
@@ -555,7 +567,7 @@ export function createEditorialHandler({
                 "@type": "WebSite",
                 name: "VYX",
                 url: origin,
-                inLanguage: "ru",
+                inLanguage: tr("ru", "en"),
                 description: settings.seoDescription || settings.summary,
               },
             },
@@ -582,7 +594,7 @@ export function createEditorialHandler({
           record = records.find((r) => r.kind === kind && r.slug === match[2]);
         if (!record) {
           const target = store.get(store.redirect(path));
-          if (store.visible(target)) {
+          if (store.visible(target) && records.some(r => r.id === target.id)) {
             move(res, recordPath(target));
             return true;
           }
@@ -590,7 +602,9 @@ export function createEditorialHandler({
         }
         if (kind === "category") {
           const options = listingOptions();
-          const categorySummary = record.data.summary || `Гайды, обзоры и AI-инструменты по теме «${record.data.title}». Практические материалы и сценарии применения на VYX.`;
+          const categorySummary = record.data.summary || tr(
+            `Гайды, обзоры и AI-инструменты по теме «${record.data.title}». Практические материалы и сценарии применения на VYX.`,
+            `Explore ${record.data.title} on VYX. Find recent AI news, practical tutorials, reviews and tools for your projects.`);
           const result = listing(records, {
             ...options,
             title: record.data.title,
@@ -600,7 +614,7 @@ export function createEditorialHandler({
           });
           if (options.page > result.total || (!result.count && !options.query && !options.tag)) fail(404, "В категории пока нет публикаций.");
           const canonical = options.page > 1 ? path + "?page=" + options.page : path;
-          const categoryTitle = (record.data.seoTitle || `${record.data.title}: гайды и AI-инструменты`) + (options.page > 1 ? ` — страница ${options.page}` : "");
+          const categoryTitle = (record.data.seoTitle || record.data.title + tr(": гайды и AI-инструменты", " – Guides and AI Tools")) + (options.page > 1 ? tr(" — страница ", " – Page ") + options.page : "");
           respond(
             req,
             res,
@@ -639,7 +653,7 @@ export function createEditorialHandler({
         return true;
       }
       const kind = routeKinds[path.slice(1)],
-        titles = {
+        titles = isEnglish() ? englishPages : {
           "/news": [
             "Новости нейросетей",
             "Новости нейросетей и искусственного интеллекта: новые модели, обновления AI-сервисов, тесты производительности и локальный запуск.",
@@ -674,7 +688,7 @@ export function createEditorialHandler({
         res,
         200,
         "text/html",
-        page(title + (number > 1 ? ` — страница ${number}` : "") + " | VYX", result.body, {
+        page(title + (number > 1 ? tr(" — страница ", " – Page ") + number : "") + " | VYX", result.body, {
           path: canonical,
           description: summary,
           schema: collectionSchema(title, summary, origin, canonical, result),
@@ -710,21 +724,19 @@ export function createEditorialHandler({
         shell({
           origin: appURL(),
           path,
-          title:
-            status === 404
-              ? "Страница не найдена | VYX"
-              : "VYX — ошибка запроса",
-          description: "Вернуться к материалам VYX.",
+          title: status === 404 ? tr("Страница не найдена | VYX", "Page not found | VYX") : tr("VYX — ошибка запроса", "Request failed | VYX"),
+          description: tr("Вернуться к материалам VYX.", "Back to VYX."),
           noindex: true,
-          body: `<section class="legal"><h1>${status === 404 ? "Страница не найдена" : "Не удалось выполнить запрос"}</h1><p>${status < 500 ? esc(error.message) : "Попробуйте повторить запрос позднее."}</p><a class="button primary" href="/">На главную</a></section>`,
+          body: isEnglish() ? `<section class="legal"><h1>${status === 404 ? "Page not found" : "Request failed"}</h1><p>${status === 404 ? "This page is unavailable in English." : "Check the address or try again later."}</p><a class="button primary" href="/en/">Back to VYX</a></section>` : `<section class="legal"><h1>${status === 404 ? "Страница не найдена" : "Не удалось выполнить запрос"}</h1><p>${status < 500 ? esc(error.message) : "Попробуйте повторить запрос позднее."}</p><a class="button primary" href="/">На главную</a></section>`,
         }),
         "no-store",
       );
       return true;
     }
   }
-  handler.notFound = (req, res) =>
-    respond(
+  handler.notFound = (req, res) => {
+    const en = new URL(req.url, "http://localhost").pathname.startsWith("/en/");
+    return withLanguage(en ? "en" : "ru", () => respond(
       req,
       res,
       404,
@@ -732,13 +744,14 @@ export function createEditorialHandler({
       shell({
         origin: appURL(),
         path: new URL(req.url, "http://localhost").pathname,
-        title: "Страница не найдена | VYX",
-        description: "Вернуться к материалам VYX.",
+        title: tr("Страница не найдена | VYX", "Page not found | VYX"),
+        description: tr("Вернуться к материалам VYX.", "Back to VYX."),
         noindex: true,
-        body: '<section class="legal"><h1>Страница не найдена</h1><p>Проверьте адрес или найдите материал через поиск.</p><a class="button primary" href="/search">Открыть поиск</a></section>',
+        body: en ? '<section class="legal"><h1>Page not found</h1><p>Check the address or search VYX.</p><a class="button primary" href="/en/search">Search</a></section>' : '<section class="legal"><h1>Страница не найдена</h1><p>Проверьте адрес или найдите материал через поиск.</p><a class="button primary" href="/search">Открыть поиск</a></section>',
       }),
       "no-store",
-    );
+    ));
+  };
   handler.store = store;
   handler.closeAnalytics = () => analytics.close();
   return handler;

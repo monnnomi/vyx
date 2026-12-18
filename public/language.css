@@ -1,0 +1,57 @@
+/* The other language is always a normal link, including on small screens. */
+.language-switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px;
+  font-size: .76rem;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+.language-switch > * {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 32px;
+  border-radius: inherit;
+}
+.language-switch span {
+  background: color-mix(in srgb, var(--accent) 15%, var(--surface));
+  color: var(--accent);
+}
+.language-switch a { color: var(--muted); }
+.language-switch a:is(:hover, :focus-visible) {
+  background: var(--panel);
+  color: var(--text);
+}
+.header-actions { min-width: 0; }
+.header-actions > :not(.reader-login) { flex-shrink: 0; }
+@media (min-width: 1251px) {
+  .site-header nav { gap: clamp(18px, 2.3vw, 36px); }
+}
+@media (min-width: 769px) and (max-width: 1250px) {
+  .site-header { padding: 0 22px; gap: 16px; }
+  .site-header nav { gap: 20px; }
+  .header-actions { gap: 12px; }
+}
+@media (min-width: 769px) and (max-width: 1030px) {
+  .header-actions .search-link span { display: none; }
+  .site-header:has(.reader-login) nav { gap: 12px; font-size: .84rem; }
+  .header-actions:has(.reader-login) { gap: 8px; }
+}
+@media (min-width: 769px) and (max-width: 875px), (max-width: 500px) {
+  .language-switch { padding: 0; }
+  .language-switch span { display: none; }
+  .language-switch a { width: 34px; min-width: 0; height: 34px; color: var(--text); }
+}
+@media (max-width: 420px) {
+  .header-actions { gap: 6px; }
+}
+@media (max-width: 360px) {
+  .header-actions { gap: 4px; }
+  .site-header .wordmark { gap: 5px; font-size: 1.35rem; }
+  .site-header .reader-login { min-width: 0; }
+  .header-actions:has(.reader-login) .menu-toggle { padding-inline: 5px; }
+}

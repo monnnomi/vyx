@@ -1,0 +1,26 @@
+[Unit]
+Description=Translate public VYX material into English with Sol
+Wants=network-online.target
+Requires=vyx-english-export.service
+After=network-online.target vyx-english-export.service
+OnSuccess=vyx-english-import.service
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+User=vyx-english
+StateDirectory=vyx-english
+StateDirectoryMode=0700
+LoadCredential=sol:/etc/vyx-news-luna/pair/sol
+LoadCredential=jobs:/var/lib/vyx/editorial/english-input.json
+ExecStart=/usr/bin/python3 -I -B /opt/vyx-english/translate.py work
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+InaccessiblePaths=/var/lib/vyx /etc/vyx /etc/vyx-news-luna /var/lib/vyx-n8n
+TimeoutStartSec=45min
+UMask=0077
+MemoryMax=320M
+CPUQuota=50%

@@ -46,6 +46,20 @@ class SnapshotTest(unittest.TestCase):
         ts = self.now.timestamp() - 12
         os.utime(path, (ts, ts))
 
+    def test_english_translations_count_toward_sol_only(self):
+        before = self.snapshot()
+        folder = self.root / 'vyx-english'
+        folder.mkdir()
+        with closing(sqlite3.connect(folder / 'budget.sqlite')) as db:
+            db.execute("CREATE TABLE calls(day,units,actual,role)")
+            db.execute("INSERT INTO calls VALUES ('2026-12-15',2000,840,'sol')")
+            db.commit()
+        after = self.snapshot()
+        for key in ('today', 'week'):
+            self.assertEqual(after[key]['sol']['tokens'], before[key]['sol']['tokens'] + 840)
+            self.assertEqual(after[key]['astra'], before[key]['astra'])
+            self.assertEqual(after[key]['news'], before[key]['news'])
+
     def snapshot(self):
         return Report(self.now).snapshot(self.root, True)
 

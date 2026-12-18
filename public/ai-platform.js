@@ -1,6 +1,7 @@
 "use strict";
 (() => {
   const root = document.documentElement;
+  const tr = (ru, en) => root.lang === "en" ? en : ru;
   try {
     root.dataset.theme = localStorage.getItem("vyx-editorial-theme") || "dark";
   } catch {}
@@ -76,9 +77,9 @@
         : location.href;
       try {
         await navigator.clipboard.writeText(text);
-        notify("Скопировано");
+        notify(tr("Скопировано", "Copied"));
       } catch {
-        notify("Копирование недоступно. Выделите текст вручную.");
+        notify(tr("Копирование недоступно. Выделите текст вручную.", "Copy unavailable. Select the text and copy it manually."));
       }
     }
     if (button.dataset.save) {
@@ -95,17 +96,17 @@
         );
         notify(
           saved.has(button.dataset.save)
-            ? "Сохранено в этом браузере"
-            : "Удалено из сохранённого",
+            ? tr("Сохранено в этом браузере", "Saved in this browser")
+            : tr("Удалено из сохранённого", "Removed from saved articles"),
         );
       } catch {
-        notify("Хранилище браузера недоступно");
+        notify(tr("Хранилище браузера недоступно", "Browser storage is unavailable"));
       }
     }
   });
   // Old bookmarks stay on the AI platform; article section anchors are kept.
   const cleanOldBookmark = () => {
-    if (location.pathname !== "/") return;
+    if (location.pathname !== "/" && location.pathname !== "/en/") return;
     const url = new URL(location.href);
     let changed = false;
     for (const key of ["topic", "post", "room", "dm", "ref", "auth"]) {

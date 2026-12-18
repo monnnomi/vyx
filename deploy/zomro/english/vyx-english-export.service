@@ -1,0 +1,20 @@
+[Unit]
+Description=VYX English edition export for published records
+
+[Service]
+Type=oneshot
+User=vyx
+Group=vyx
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX
+InaccessiblePaths=/etc/vyx /etc/vyx-news-luna /var/lib/vyx-n8n
+ReadWritePaths=/var/lib/vyx/editorial
+UMask=0077
+TimeoutStartSec=60
+MemoryMax=256M
+ExecStart=/usr/bin/python3 -I -B /opt/vyx-english/translate.py export

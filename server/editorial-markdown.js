@@ -1,5 +1,6 @@
 import { safeURL } from "./editorial-store.js";
 import { responsiveImage } from "./editorial-images.js";
+import { localPath, tr } from "./editorial-language.js";
 export const esc = (value) =>
   String(value ?? "").replace(
     /[&<>"']/g,
@@ -15,6 +16,14 @@ function url(value) {
     return "";
   }
 }
+
+// Only rewrite validated page links. Media and partner redirects are shared.
+function articleLink(href) {
+  if (href.startsWith("/")) return localPath(href);
+  const site = href.match(/^https:\/\/(?:www\.)?joinvyx\.com(?=\/)/);
+  return site ? site[0] + localPath(href.slice(site[0].length)) : href;
+}
+
 function inline(raw, partnerLink = () => null) {
   const tokens = String(raw).split(
     /(`[^`\n]+`|!\[[^\]\n]*\]\([^\s)]+\)|\[[^\]\n]+\]\([^\s)]+\)|\*\*[^*\n]+\*\*)/g,
@@ -32,9 +41,9 @@ function inline(raw, partnerLink = () => null) {
           : null;
         const href = special?.href || url(match[3]);
         if (!href) return esc(match[2]);
-        return match[1]
-          ? bodyImage(href, match[2])
-          : `<a href="${esc(href)}" ${special ? 'rel="sponsored nofollow noopener"' : href.startsWith("https:") ? 'rel="noopener noreferrer"' : ""}>${esc(match[2])}</a>`;
+        if (match[1]) return bodyImage(href, match[2]);
+        const target = special ? href : articleLink(href);
+        return `<a href="${esc(target)}" ${special ? 'rel="sponsored nofollow noopener"' : href.startsWith("https:") ? 'rel="noopener noreferrer"' : ""}>${esc(match[2])}</a>`;
       }
       return esc(token);
     })
@@ -75,7 +84,7 @@ export function markdown(
       while (++i < lines.length && !/^```\s*$/.test(lines[i]))
         contents.push(lines[i]);
       out.push(
-        `<div class="code-block"><button type="button" data-copy-code>Копировать</button><pre><code>${highlight(contents.join("\n"), code[1])}</code></pre></div>`,
+        `<div class="code-block"><button type="button" data-copy-code>${tr("Копировать", "Copy code")}</button><pre><code>${highlight(contents.join("\n"), code[1])}</code></pre></div>`,
       );
       continue;
     }
@@ -97,7 +106,7 @@ export function markdown(
       const src = url(video[1]);
       if (src)
         out.push(
-          `<video controls playsinline preload="metadata" src="${esc(src)}" aria-label="Видео к материалу"></video>`,
+          `<video controls playsinline preload="metadata" src="${esc(src)}" aria-label="${tr("Видео к материалу", "Article video")}"></video>`,
         );
       continue;
     }
@@ -151,7 +160,7 @@ export function markdown(
         );
       i--;
       out.push(
-        '<div class="table-scroll" tabindex="0" role="region" aria-label="Таблица"><table><thead><tr>' +
+        `<div class="table-scroll" tabindex="0" role="region" aria-label="${tr("Таблица", "Table")}"><table><thead><tr>` +
           header
             .map((c) => "<th>" + renderInline(c.trim()) + "</th>")
             .join("") +

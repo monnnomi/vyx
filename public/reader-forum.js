@@ -3,6 +3,8 @@
   const page = document.querySelector("[data-forum]");
   const account = document.querySelector("[data-reader-login]");
   if (!page || !account) return;
+  const english = document.documentElement.lang === "en";
+  const tr = (ru, en) => english ? en : ru;
 
   const topic = Number(page.dataset.topic);
   const composer = page.querySelector("[data-compose]");
@@ -50,8 +52,8 @@
     const mine = post.dataset.author === login;
     const sent = reported.has(post);
     button.hidden = !login || sent;
-    button.textContent = mine ? "Удалить" : "Пожаловаться";
-    post.querySelector('[role="status"]').textContent = sent ? "Жалоба отправлена в редакцию." : "";
+    button.textContent = mine ? tr("Удалить", "Delete") : tr("Пожаловаться", "Report");
+    post.querySelector('[role="status"]').textContent = sent ? tr("Жалоба отправлена в редакцию.", "Report sent to the editors.") : "";
   }
 
   function identify(value) {
@@ -60,7 +62,7 @@
       if (composer.open || confirm.open) {
         composer.close();
         confirm.close();
-        status.textContent = "Аккаунт изменился. Проверьте имя перед публикацией.";
+        status.textContent = tr("Аккаунт изменился. Проверьте имя перед публикацией.", "Your account has changed. Check your username before posting.");
       }
     }
     login = value;
@@ -85,14 +87,14 @@
       if (!login || writing) return;
       const mine = post.dataset.author === login;
       const id = Number(post.dataset.post);
-      const object = id === topic ? "тему" : "ответ";
+      const object = id === topic ? tr("тему", "topic") : tr("ответ", "reply");
       current = { post, id, action: mine ? "delete" : "report" };
-      confirm.querySelector("h2").textContent = (mine ? "Удалить " : "Пожаловаться на ") + object + "?";
-      confirm.querySelector("[data-reason]").textContent = !mine ? "Редакция проверит сообщение."
-        : id === topic ? "Тема и все ответы будут удалены без возможности восстановления."
-        : "Ответ будет удалён без возможности восстановления.";
+      confirm.querySelector("h2").textContent = (mine ? tr("Удалить ", "Delete this ") : tr("Пожаловаться на ", "Report this ")) + object + "?";
+      confirm.querySelector("[data-reason]").textContent = !mine ? tr("Редакция проверит сообщение.", "Our editors will review this post.")
+        : id === topic ? tr("Тема и все ответы будут удалены без возможности восстановления.", "This permanently deletes the topic and all its replies.")
+        : tr("Ответ будет удалён без возможности восстановления.", "This permanently deletes your reply.");
       confirm.querySelector('[role="alert"]').textContent = "";
-      confirm.querySelector('[type="submit"]').textContent = mine ? "Удалить" : "Отправить жалобу";
+      confirm.querySelector('[type="submit"]').textContent = mine ? tr("Удалить", "Delete") : tr("Отправить жалобу", "Send report");
       confirm.showModal();
     };
   }
@@ -107,7 +109,8 @@
 
   function go(path) {
     if (typeof path !== "string" || !/^\/forum\/(?:[a-z]+|t\/\d+)(?:\?page=\d+)?(?:#post-\d+)?$/.test(path))
-      throw new Error("Публикация обработана. Обновите страницу для проверки результата.");
+      throw new Error(tr("Публикация обработана. Обновите страницу для проверки результата.", "Request processed. Refresh the page to see the result."));
+    if (english) path = "/en" + path;
     const url = new URL(path, location.origin);
     if (url.pathname === location.pathname && url.search === location.search) {
       // A hash-only navigation would leave the old server-rendered reply list on screen.
@@ -137,7 +140,7 @@
         });
         const data = await response.json();
         if (!response.ok || !data.ok) {
-          error.textContent = data.error || "Действие не выполнено. Попробуйте ещё раз.";
+          error.textContent = english ? window.VYXReaderError?.(data.error) || "Please try again." : data.error || "Действие не выполнено. Попробуйте ещё раз.";
           if (response.status === 401 || response.status === 409)
             document.dispatchEvent(new CustomEvent("vyx:refresh"));
           return;
@@ -156,7 +159,7 @@
         }
       } catch {
         const target = dialog.open ? error : status;
-        target.textContent = "Не удалось подтвердить результат. Проверьте соединение и обновите страницу.";
+        target.textContent = tr("Не удалось подтвердить результат. Проверьте соединение и обновите страницу.", "Couldn’t confirm the result. Check your connection and refresh the page.");
       } finally {
         if (!leaving) {
           writing = false;

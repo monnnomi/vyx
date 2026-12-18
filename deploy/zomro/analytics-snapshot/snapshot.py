@@ -224,12 +224,15 @@ class Report:
         for name, process in (
             ('vyx-news-luna', self.usage),
             ('vyx-features', self.usage),
+            ('vyx-english', self.usage),
             ('vyx-news-inbox', self.inbox),
             ('vyx-news-luna', self.news),
             ('vyx-features', self.features),
             ('vyx-editorial-queue', self.receipts),
             ('vyx-feature-publish', lambda folder: self.receipts(folder, True)),
         ):
+            if name == 'vyx-english' and not (root / name).exists():
+                continue
             try:
                 process(directory(root, name))
             except BAD_INPUT:

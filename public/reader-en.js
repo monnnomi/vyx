@@ -1,0 +1,45 @@
+"use strict";
+// Both editions post to the same API. Localize its known reader errors only,
+// never names, posts, or other text written by readers.
+(() => {
+  const errors = {
+    "Слишком много запросов. Попробуйте позже.": "Too many requests. Please try again later.",
+    "Попробуйте позднее.": "Please try again later.",
+    "Сейчас много входов. Повторите через минуту.": "Sign-in is busy. Please try again in a minute.",
+    "Отправьте запрос с сайта VYX.": "Please make this request from the VYX website.",
+    "Материал слишком большой.": "This submission is too large.",
+    "Логин от 3 до 24 знаков. Начните с буквы, используйте один алфавит, цифры, дефис или подчёркивание.": "Use 3–24 characters, starting with a letter. Use one alphabet (Latin or Cyrillic), digits, hyphens or underscores.",
+    "Этот логин зарезервирован. Выберите другой.": "This username is reserved. Choose another one.",
+    "Введите пароль длиной от 10 до 128 символов.": "Enter a password with 10–128 characters.",
+    "Неверный логин или пароль.": "Incorrect username or password.",
+    "Логин уже занят. Выберите другой или войдите.": "This username is taken. Choose another one or sign in.",
+    "Аккаунт изменился. Закройте окно и проверьте имя.": "Your account has changed. Close this window and check your username.",
+    "Аккаунт изменился. Проверьте имя и повторите действие.": "Your account has changed. Check your username and try again.",
+    "Аккаунт изменился. Проверьте имя и отправьте комментарий ещё раз.": "Your account has changed. Check your username and submit your comment again.",
+    "Некорректный номер комментария.": "Invalid comment ID.",
+    "Некорректная страница.": "Invalid page.",
+    "Обсуждение не найдено.": "Discussion not found.",
+    "Комментарий больше не доступен.": "This comment is no longer available.",
+    "Напишите комментарий длиной до 2 000 символов.": "Enter a comment of up to 2,000 characters.",
+    "Уберите ссылки из комментария.": "Remove links from your comment.",
+    "Вы уже отправили этот комментарий.": "You’ve already posted this comment.",
+    "Можно удалять только свои комментарии.": "You can only delete your own comments.",
+    "Это ваш комментарий.": "You can’t report your own comment.",
+    "Укажите, нужно ли поставить лайк.": "Choose whether to like or unlike this post.",
+    "Проверьте номер сообщения.": "Check the post ID.",
+    "Войдите в аккаунт VYX, чтобы писать на форуме.": "Sign in to VYX to post on the forum.",
+    "Тема больше не доступна.": "This topic is no longer available.",
+    "Выберите ветку форума.": "Choose a forum board.",
+    "Заголовок должен содержать от 4 до 140 знаков.": "Use 4–140 characters for your topic title.",
+    "Напишите сообщение до 4 000 знаков.": "Enter a message of up to 4,000 characters.",
+    "Уберите ссылки из заголовка.": "Remove links from the title.",
+    "Уберите ссылки из сообщения.": "Remove links from your message.",
+    "Вы уже создали такую тему.": "You’ve already created this topic.",
+    "Вы уже отправили этот ответ.": "You’ve already posted this reply.",
+    "Сообщение больше не доступно.": "This post is no longer available.",
+    "Это ваше сообщение.": "You can’t report your own post.",
+    "Можно удалять только свои сообщения.": "You can only delete your own posts.",
+  };
+  window.VYXReaderError = message => Object.hasOwn(errors, message)
+    ? errors[message] : "The request failed. Refresh the page and try again.";
+})();

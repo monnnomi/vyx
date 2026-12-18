@@ -209,6 +209,8 @@ export function createEditorialStore(directory) {
   const db = new DatabaseSync(join(root, "content.sqlite"));
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
  CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,kind TEXT NOT NULL,slug TEXT NOT NULL,status TEXT NOT NULL,data TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,published_at TEXT,UNIQUE(kind,slug));
+ CREATE TABLE IF NOT EXISTS record_english(id TEXT PRIMARY KEY REFERENCES records(id) ON DELETE CASCADE,
+ version INTEGER NOT NULL, data TEXT NOT NULL, translated_at TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS redirects(path TEXT PRIMARY KEY,record_id TEXT NOT NULL REFERENCES records(id));
  CREATE TABLE IF NOT EXISTS clicks(partner_id TEXT NOT NULL,source_id TEXT NOT NULL,day TEXT NOT NULL,count INTEGER NOT NULL,PRIMARY KEY(partner_id,source_id,day));`);
   const decode = (r) =>

@@ -1,5 +1,6 @@
 import { sections, safeURL } from './editorial-store.js';
 import {availableAPIPlans, apiAccessPath} from './api-access.js';
+import {localPath, tr} from './editorial-language.js';
 
 const contentKinds = new Set(['guide', 'review', 'news', 'tool']);
 const pathFor = r => `/${sections[r.kind]}/${r.slug}`;
@@ -8,19 +9,19 @@ export const lastModified = records => records.map(r => r.updatedAt).filter(Bool
 
 export function collectionSchema(name, description, origin, path, result) {
   return {
-    '@type': 'CollectionPage', name, description, url: origin + path,
+    '@type': 'CollectionPage', name, description, url: origin + localPath(path), inLanguage: tr('ru', 'en'),
     mainEntity: {
       '@type': 'ItemList', numberOfItems: result.items.length,
       itemListElement: result.items.map((r, i) => ({
         '@type': 'ListItem', position: result.offset + i + 1,
-        name: r.data.title, url: origin + pathFor(r),
+        name: r.data.title, url: origin + localPath(pathFor(r)),
       })),
     },
   };
 }
 
 export function publicationSchema(record, records, origin) {
-  const d = record.data, url = origin + pathFor(record);
+  const d = record.data, url = origin + localPath(pathFor(record));
   let image = d.cover || d.logo;
   if (!image) {
     for (const match of String(d.body || '').matchAll(/!\[[^\]\n]*\]\(([^\s)]+)\)/g)) {
@@ -29,13 +30,13 @@ export function publicationSchema(record, records, origin) {
     }
   }
   const categories = records.filter(r => r.kind === 'category' && d.categories.includes(r.id));
-  const organization = /^(VYX|Редакция VYX)$/i.test(d.author || 'Редакция VYX');
+  const organization = /^(VYX|Редакция VYX|VYX Editorial Team|VYX Editors)$/i.test(d.author || 'VYX');
   const schema = {
     '@type': record.kind === 'tool' ? 'WebPage' : record.kind === 'news' ? 'NewsArticle' : 'Article',
-    name: d.title, description: d.seoDescription || d.summary, url, inLanguage: 'ru',
+    name: d.title, description: d.seoDescription || d.summary, url, inLanguage: tr('ru', 'en'),
     datePublished: record.publishedAt, dateModified: record.updatedAt,
     author: organization
-      ? {'@type': 'Organization', '@id': origin + '/#organization', name: 'VYX', url: origin + '/about'}
+      ? {'@type': 'Organization', '@id': origin + '/#organization', name: 'VYX', url: origin + localPath('/about')}
       : {'@type': 'Person', name: d.author},
     publisher: {'@id': origin + '/#organization'},
   };
@@ -43,7 +44,7 @@ export function publicationSchema(record, records, origin) {
   if (record.kind === 'tool') {
     // A catalogue profile describes a service; it is not a software review
     // with an invented price, rating, or a claim that the service is free.
-    schema.mainEntity = {'@type': 'Service', name: d.title, description: d.summary, serviceType: d.toolType || 'AI-сервис'};
+    schema.mainEntity = {'@type': 'Service', name: d.title, description: d.summary, serviceType: d.toolType || tr('AI-сервис', 'AI service')};
   } else {
     schema.headline = d.title;
     schema.mainEntityOfPage = url;
@@ -74,11 +75,35 @@ export function sitemapEntries(records) {
 
 export function llmsIndex(records, origin) {
   const line = value => String(value || '').replace(/[\r\n\[\]]/g, ' ').trim();
-  const groups = [['news', 'Новости'], ['guide', 'Гайды'], ['review', 'Обзоры'], ['tool', 'Инструменты и сервисы']];
-  return '# VYX — нейросети и AI-инструменты\n\n> Новости нейросетей, русскоязычные гайды по ChatGPT и Codex, обзоры ИИ и каталог сервисов.\n\n'
-    + `Канонический сайт: ${origin}/\nКарта сайта: ${origin}/sitemap.xml\nRSS: ${origin}/feed.xml\n\n`
-    + groups.map(([kind, title]) => `## ${title}\n\n- [Все материалы раздела](${origin}/${sections[kind]})\n`
-      + records.filter(r => r.kind === kind).map(r => `- [${line(r.data.title)}](${origin + pathFor(r)}): ${line(r.data.summary)}`).join('\n')).join('\n\n')
-    + (availableAPIPlans(records).length ? `\n\n## API-доступ\n\n- [Тарифы и подключение API](${origin}${apiAccessPath}): модели, стоимость и условия оформления.\n` : '')
-    + `\n\n## О проекте\n\n- [О VYX](${origin}/about)\n- [Партнёрские ссылки](${origin}/disclosure)\n\nАвтор и даты указаны на страницах публикаций. Условия сторонних сервисов описаны в соответствующих материалах.\n`;
+  const url = path => origin + localPath(path);
+  const groups = [
+    ['news', tr('Новости', 'AI news')],
+    ['guide', tr('Гайды', 'Guides')],
+    ['review', tr('Обзоры', 'Reviews')],
+    ['tool', tr('Инструменты и сервисы', 'AI tools and services')],
+  ];
+  const lines = [
+    tr('# VYX — нейросети и AI-инструменты', '# VYX — AI news, guides and tools'), '',
+    tr('> Новости нейросетей, русскоязычные гайды по ChatGPT и Codex, обзоры ИИ и каталог сервисов.',
+       '> AI news, practical guides to ChatGPT and Codex, product reviews and a directory of AI tools.'), '',
+    `${tr('Канонический сайт', 'Website')}: ${url('/')}`,
+    `${tr('Карта сайта', 'Sitemap')}: ${origin}/sitemap.xml`,
+    `RSS: ${url('/feed.xml')}`,
+  ];
+  for (const [kind, title] of groups) {
+    lines.push('', '## ' + title, '', `- [${tr('Все материалы раздела', 'Browse all')}](${url('/' + sections[kind])})`);
+    for (const r of records.filter(r => r.kind === kind)) {
+      lines.push(`- [${line(r.data.title)}](${url(pathFor(r))}): ${line(r.data.summary)}`);
+    }
+  }
+  if (availableAPIPlans(records).length) {
+    lines.push('', tr('## API-доступ', '## API access'), '',
+      `- [${tr('Тарифы и подключение API', 'API plans and access')}](${url(apiAccessPath)}): ${tr('модели, стоимость и условия оформления.', 'models, pricing and terms.')}`);
+  }
+  lines.push('', tr('## О проекте', '## About'), '',
+    `- [${tr('О VYX', 'About VYX')}](${url('/about')})`,
+    `- [${tr('Партнёрские ссылки', 'Affiliate disclosure')}](${url('/disclosure')})`, '',
+    tr('Автор и даты указаны на страницах публикаций. Условия сторонних сервисов описаны в соответствующих материалах.',
+       'Each article lists its author and dates. See the relevant articles for the terms of third-party services.'), '');
+  return lines.join('\n');
 }

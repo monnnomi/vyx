@@ -4,9 +4,11 @@
   try {
     if (JSON.parse(config?.textContent)?.enabled !== true) return;
   } catch { return; }
-  // Count forum views together, without sending topic IDs or branch names.
-  const path = location.pathname.startsWith("/forum/") ? "/forum"
-    : location.pathname === "/index.html" ? "/" : location.pathname;
+  const english = document.documentElement?.lang === "en";
+  const tr = (ru, en) => english ? en : ru;
+  // Both languages share the same content IDs. Never send topic IDs or branch names.
+  const route = location.pathname.replace(/^\/en(?=\/|$)/, "") || "/";
+  const path = route.startsWith("/forum/") ? "/forum" : route === "/index.html" ? "/" : route;
   // Never send arbitrary URLs, even if a private page accidentally includes this script.
   if (!/^\/(?:(?:news|guides|reviews|tools|categories)(?:\/[a-z0-9-]{1,100})?|api-access|forum|search|about|terms|privacy|disclosure)?$/.test(path)) return;
 
@@ -175,10 +177,17 @@
     box.id = "ai-analytics-consent";
     box.className = "ai-analytics-consent";
     box.setAttribute("role", "region");
-    box.setAttribute("aria-label", "Настройки аналитики");
+    box.setAttribute("aria-label", tr("Настройки аналитики", "Analytics settings"));
     box.innerHTML = blocked
-      ? '<strong>Аналитика отключена</strong><p>VYX учитывает запрет отслеживания в вашем браузере.</p><div><button class="button secondary" data-ai-consent="close">Закрыть</button></div>'
-      : '<strong>Аналитика VYX</strong><p>Разрешить VYX учитывать просмотры, чтение, клики и примерный город, если его удастся определить? Случайный идентификатор хранится в браузере до 90 дней. Выбор можно изменить внизу страницы. <a href="/privacy">Подробнее</a></p><div><button class="button secondary" data-ai-consent="denied">Отклонить</button><button class="button primary" data-ai-consent="granted">Разрешить</button></div>';
+      ? `<strong>${tr("Аналитика отключена", "Analytics is off")}</strong>
+         <p>${tr("VYX учитывает запрет отслеживания в вашем браузере.", "VYX respects your browser’s request to disable tracking.")}</p>
+         <div><button class="button secondary" data-ai-consent="close">${tr("Закрыть", "Close")}</button></div>`
+      : `<strong>${tr("Аналитика VYX", "VYX analytics")}</strong>
+         <p>${tr("Разрешить VYX учитывать просмотры, чтение, клики и примерный город, если его удастся определить? Случайный идентификатор хранится в браузере до 90 дней. Выбор можно изменить внизу страницы.",
+                 "Allow VYX to measure page views, reading activity and clicks, and estimate your city when possible? We store a random ID in your browser for up to 90 days. You can change your choice in the footer.")}
+         <a href="${tr("/privacy", "/en/privacy")}">${tr("Подробнее", "Learn more")}</a></p>
+         <div><button class="button secondary" data-ai-consent="denied">${tr("Отклонить", "Decline")}</button>
+         <button class="button primary" data-ai-consent="granted">${tr("Разрешить", "Allow")}</button></div>`;
     document.body.appendChild(box);
   }
   document.addEventListener("click", event => {
@@ -204,7 +213,7 @@
     if (partner) {
       impression(partner);
       send("affiliate_click", partner);
-    } else if (url.origin === location.origin && url.pathname === "/feed.xml") send("rss_open");
+    } else if (url.origin === location.origin && ["/feed.xml", "/en/feed.xml"].includes(url.pathname)) send("rss_open");
     else if (url.protocol === "https:" && url.origin !== location.origin && article?.contains(link)) send("tool_visit");
   });
 

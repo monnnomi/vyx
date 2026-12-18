@@ -2,6 +2,11 @@
 (() => {
   const account = document.querySelector("[data-reader-login]");
   if (!account) return;
+  const english = document.documentElement.lang === "en";
+  const tr = (ru, en) => english ? en : ru;
+  const locale = tr("ru-RU", "en-US");
+  // Only the generated guest alias is language dependent.
+  const author = name => english ? name.replace(/^Гость ([A-F0-9]{6})$/, "Guest $1") : name;
   const section = document.querySelector("[data-discussion]");
   const article = section?.dataset.discussion;
   const articleLikes = document.querySelectorAll("[data-article-like]");
@@ -44,9 +49,12 @@
       });
       data = await response.json();
     } catch {
-      throw new Error("Не удалось получить ответ от VYX. Проверьте соединение и обновите данные.");
+      throw new Error(tr("Не удалось получить ответ от VYX. Проверьте соединение и обновите данные.", "VYX didn’t respond. Check your connection and refresh the page."));
     }
-    if (!response.ok) throw Object.assign(new Error(data.error || "Запрос не выполнен."), { status: response.status });
+    if (!response.ok) {
+      const message = english ? window.VYXReaderError?.(data.error) || "Request failed." : data.error || "Запрос не выполнен.";
+      throw Object.assign(new Error(message), { status: response.status });
+    }
     return data;
   }
 
@@ -59,7 +67,7 @@
     const titleNode = element("h2", "", title);
     titleNode.id = "reader-heading";
     const dismiss = button("×", () => dialog.close(), "rc-close");
-    dismiss.setAttribute("aria-label", "Закрыть");
+    dismiss.setAttribute("aria-label", tr("Закрыть", "Close"));
     const body = element("div", "rc-fields");
     const error = element("p", "rc-error");
     error.setAttribute("role", "alert");
@@ -103,8 +111,8 @@
     const signOut = user?.login;
     const action = signOut ? "logout" : register ? "register" : "login";
     const { dialog, body, footer } = modal(
-      signOut ? "Ваш аккаунт" : register ? "Регистрация в VYX" : "Вход в VYX",
-      signOut ? "Выйти" : register ? "Создать аккаунт" : "Войти",
+      signOut ? tr("Ваш аккаунт", "Your account") : register ? tr("Регистрация в VYX", "Create a VYX account") : tr("Вход в VYX", "Sign in to VYX"),
+      signOut ? tr("Выйти", "Sign out") : register ? tr("Создать аккаунт", "Create account") : tr("Войти", "Sign in"),
       async () => {
         const credentials = signOut ? { asLogin: signOut } : {
           login: body.querySelector("[name=login]").value.trim(),
@@ -115,29 +123,31 @@
         changes?.postMessage("refresh");
         await refresh();
         if (data.user && !user) {
-          const note = register ? "Аккаунт создан. " : "";
-          throw new Error(note + "Чтобы войти, разрешите сайту VYX сохранять файлы cookie.");
+          const note = register ? tr("Аккаунт создан. ", "Account created. ") : "";
+          throw new Error(note + tr("Чтобы войти, разрешите сайту VYX сохранять файлы cookie.", "Allow cookies on VYX to sign in."));
         }
       },
     );
     if (signOut) {
       dialog.dataset.signOut = "";
-      body.append(element("p", "rc-name", user.login), element("p", "rc-hint", "После выхода можно комментировать как гость."));
+      body.append(element("p", "rc-name", user.login), element("p", "rc-hint", tr("После выхода можно комментировать как гость.", "You can still comment as a guest after signing out.")));
     } else {
       body.innerHTML = `
-        <label>Логин<input name="login" required minlength="3" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
-        <label>Пароль<input name="password" type="password" required minlength="10" maxlength="128"></label>
+        <label>${tr("Логин", "Username")}<input name="login" required minlength="3" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+        <label>${tr("Пароль", "Password")}<input name="password" type="password" required minlength="10" maxlength="128"></label>
       `;
       const login = body.querySelector("[name=login]");
       const pass = body.querySelector("[name=password]");
       if (register) {
         login.autofocus = true;
         pass.autocomplete = "new-password";
-        const hint = element("p", "rc-hint", "От 3 до 24 знаков. Начните с буквы. Можно использовать кириллицу или латиницу, цифры, дефис и подчёркивание.");
+        const hint = element("p", "rc-hint", tr("От 3 до 24 знаков. Начните с буквы. Можно использовать кириллицу или латиницу, цифры, дефис и подчёркивание.",
+          "Use 3–24 characters, starting with a letter. Choose either Latin or Cyrillic letters. Digits, hyphens and underscores are allowed."));
         hint.id = "rc-login-help";
         body.querySelector("label").after(hint);
         login.setAttribute("aria-describedby", hint.id);
-        const info = element("p", "rc-hint", "От 10 до 128 символов. Сохраните пароль. Восстановления по почте нет.");
+        const info = element("p", "rc-hint", tr("От 10 до 128 символов. Сохраните пароль. Восстановления по почте нет.",
+          "Use 10–128 characters. Save your password. Email recovery is unavailable."));
         info.id = "rc-password-help";
         pass.setAttribute("aria-describedby", info.id);
         body.append(info);
@@ -158,16 +168,16 @@
         // Read-only inputs do not participate in native required-field checks.
         login.form.querySelector("[type=submit]").addEventListener("click", startEntry, { once: true });
       }
-      const reveal = button("Показать пароль", () => {
+      const reveal = button(tr("Показать пароль", "Show password"), () => {
         pass.type = pass.type === "password" ? "text" : "password";
-        reveal.textContent = pass.type === "password" ? "Показать пароль" : "Скрыть пароль";
+        reveal.textContent = pass.type === "password" ? tr("Показать пароль", "Show password") : tr("Скрыть пароль", "Hide password");
       });
       body.append(reveal);
-      footer.append(button(register ? "Уже есть аккаунт? Войти" : "Зарегистрироваться", () => {
+      footer.append(button(register ? tr("Уже есть аккаунт? Войти", "Already have an account? Sign in") : tr("Зарегистрироваться", "Sign up"), () => {
         dialog.close();
         showAccount(!register);
       }));
-      if (section) footer.append(button("Продолжить как гость", () => {
+      if (section) footer.append(button(tr("Продолжить как гость", "Continue as guest"), () => {
         dialog.close();
         field.focus();
       }));
@@ -195,18 +205,18 @@
       clearLikeError();
     }
     user = value;
-    account.textContent = user ? user.login : "Войти";
-    account.title = user ? "Аккаунт · " + user.login : "Вход или регистрация";
+    account.textContent = user ? user.login : tr("Войти", "Sign in");
+    account.title = user ? tr("Аккаунт · ", "Account · ") + user.login : tr("Вход или регистрация", "Sign in or sign up");
     account.classList.toggle("is-member", Boolean(user));
     account.dataset.readerReady = "true";
     document.dispatchEvent(new CustomEvent("vyx:reader", { detail: { user } }));
     if (!section) return;
     section.querySelector(".rc-cookie-note").hidden = !!user || navigator.cookieEnabled !== false;
-    speaker.replaceChildren(avatar(user?.login, !user), element("strong", "rc-name", user?.login || "Гость"));
+    speaker.replaceChildren(avatar(user?.login, !user), element("strong", "rc-name", user?.login || tr("Гость", "Guest")));
     if (user) {
-      speaker.append(button("Аккаунт", () => showAccount()));
+      speaker.append(button(tr("Аккаунт", "Account"), () => showAccount()));
     } else {
-      speaker.append(button("Войти", () => showAccount()), button("Регистрация", () => showAccount(true)));
+      speaker.append(button(tr("Войти", "Sign in"), () => showAccount()), button(tr("Регистрация", "Sign up"), () => showAccount(true)));
     }
   }
 
@@ -226,11 +236,11 @@
     reply = item;
     quote.hidden = !item;
     quote.replaceChildren();
-    if (item) quote.append(element("span", "", "Ответ для " + item.author), button("Отменить", () => {
+    if (item) quote.append(element("span", "", tr("Ответ для ", "Replying to ") + author(item.author)), button(tr("Отменить", "Cancel"), () => {
       setReply(null);
       field.focus();
     }));
-    send.textContent = item ? "Ответить" : "Отправить";
+    send.textContent = item ? tr("Ответить", "Reply") : tr("Отправить", "Post comment");
   }
   function notice(text, bad = false) {
     message.classList.toggle("rc-error", bad);
@@ -253,16 +263,16 @@
     if (!node.querySelector(".rc-like-count")) {
       const comment = node.hasAttribute("data-comment-like");
       node.innerHTML = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"><path d="M12 20.7C10.7 19.65 2.25 14.15 2.25 8.65A5.35 5.35 0 0 1 12 5.6a5.35 5.35 0 0 1 9.75 3.05C21.75 14.15 13.3 19.65 12 20.7Z"/></svg>';
-      if (node.hasAttribute("data-like-footer")) node.append("Нравится");
+      if (node.hasAttribute("data-like-footer")) node.append(tr("Нравится", "Like"));
       node.append(element("span", "rc-like-count"));
-      node.setAttribute("aria-label", comment ? "Нравится комментарий" : "Нравится материал");
+      node.setAttribute("aria-label", comment ? tr("Нравится комментарий", "Like comment") : tr("Нравится материал", "Like article"));
       node.onclick = () => toggleLike(node);
     }
-    const number = likes.toLocaleString("ru-RU");
+    const number = likes.toLocaleString(locale);
     node.querySelector(".rc-like-count").textContent = number;
     node.setAttribute("aria-pressed", String(liked));
-    node.setAttribute("aria-description", "Отметок «Нравится» — " + number);
-    node.title = liked ? "Снять отметку «Нравится»" : "Нравится";
+    node.setAttribute("aria-description", tr("Отметок «Нравится» — ", "Likes · ") + number);
+    node.title = liked ? tr("Снять отметку «Нравится»", "Unlike") : tr("Нравится", "Like");
     node.classList.toggle("rc-like-pop", animate && liked);
     node.hidden = false;
   }
@@ -283,7 +293,7 @@
       // On a first guest action, confirm that the browser retained the session.
       let data = await request(payload);
       if (data.needsSession) data = await request(payload);
-      if (data.needsSession) throw new Error("Чтобы ставить лайки, разрешите сайту VYX сохранять файлы cookie.");
+      if (data.needsSession) throw new Error(tr("Чтобы ставить лайки, разрешите сайту VYX сохранять файлы cookie.", "Allow cookies on VYX to like articles and comments."));
       if (id) renderLike(node, data, true);
       else articleLikes.forEach(target => renderLike(target, data, true));
     } catch (e) {
@@ -307,38 +317,38 @@
     if (writing) return;
     const deleting = item.mine;
     const { dialog, body, footer } = modal(
-      deleting ? "Удалить комментарий?" : "Пожаловаться на комментарий?",
-      deleting ? "Удалить" : "Отправить жалобу",
+      deleting ? tr("Удалить комментарий?", "Delete this comment?") : tr("Пожаловаться на комментарий?", "Report this comment?"),
+      deleting ? tr("Удалить", "Delete") : tr("Отправить жалобу", "Send report"),
       async () => {
         await request({ action: deleting ? "delete" : "report", article, id: item.id });
         if (deleting && reply?.id === item.id) setReply(null);
         await refresh();
-        notice(deleting ? "Комментарий удалён." : "Жалоба отправлена в редакцию.");
+        notice(deleting ? tr("Комментарий удалён.", "Comment deleted.") : tr("Жалоба отправлена в редакцию.", "Report sent to the editors."));
         return message;
       },
     );
     body.append(element("p", "rc-summary", item.text), element("p", "rc-hint",
-      deleting ? "Комментарий исчезнет из обсуждения." : "Редакция проверит сообщение."));
-    const cancel = button("Отмена", () => dialog.close());
+      deleting ? tr("Комментарий исчезнет из обсуждения.", "Your comment will disappear from the discussion.") : tr("Редакция проверит сообщение.", "Our editors will review this comment.")));
+    const cancel = button(tr("Отмена", "Cancel"), () => dialog.close());
     cancel.autofocus = true;
     footer.append(cancel);
     dialog.showModal();
   }
 
-  const date = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short" });
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   function comment(item) {
     const row = element("li", "rc-item");
     const head = element("div", "rc-byline");
     const time = element("time", "", date.format(new Date(item.createdAt)));
     time.dateTime = item.createdAt;
-    head.append(element("strong", "rc-name", item.author));
-    if (item.mine) head.append(element("span", "rc-mine", "Вы"));
+    head.append(element("strong", "rc-name", author(item.author)));
+    if (item.mine) head.append(element("span", "rc-mine", tr("Вы", "You")));
     head.append(time);
     const main = element("div", "rc-body");
     main.append(head);
     if (item.replyTo) {
       const excerpt = element("blockquote", "rc-excerpt");
-      excerpt.append(element("strong", "", item.replyTo.author), element("span", "", item.replyTo.text));
+      excerpt.append(element("strong", "", author(item.replyTo.author)), element("span", "", item.replyTo.text));
       main.append(excerpt);
     }
     const actions = element("div", "rc-row rc-item-actions");
@@ -347,14 +357,14 @@
     like.dataset.commentLike = item.id;
     renderLike(like, item);
     actions.append(like);
-    actions.append(button("Ответить", () => {
+    actions.append(button(tr("Ответить", "Reply"), () => {
       if (writing) return;
       setReply(item);
       field.focus();
       quote.scrollIntoView({ block: "nearest" });
     }));
-    actions.append(item.reported ? element("span", "", "Жалоба отправлена")
-      : button(item.mine ? "Удалить" : "Пожаловаться", () => confirmAction(item), "rc-action rc-minor"));
+    actions.append(item.reported ? element("span", "", tr("Жалоба отправлена", "Reported"))
+      : button(item.mine ? tr("Удалить", "Delete") : tr("Пожаловаться", "Report"), () => confirmAction(item), "rc-action rc-minor"));
     main.append(element("p", "rc-text", item.text), actions);
     row.append(avatar(item.author, item.guest), main);
     return row;
@@ -377,13 +387,13 @@
       identity(data.user);
       if (!section) return;
       articleLikes.forEach(node => renderLike(node, data));
-      const number = data.total.toLocaleString("ru-RU");
+      const number = data.total.toLocaleString(locale);
       count.textContent = number;
-      if (jump) jump.textContent = "Комментарии · " + number;
+      if (jump) jump.textContent = tr("Комментарии · ", "Comments · ") + number;
       const rows = data.items.map(comment);
       if (before) list.append(...rows);
       else list.replaceChildren(...rows);
-      status.textContent = data.total ? "" : "Пока нет комментариев. Начните обсуждение.";
+      status.textContent = data.total ? "" : tr("Пока нет комментариев. Начните обсуждение.", "No comments yet. Start the discussion.");
       next = data.next;
       more.hidden = !next;
       more.disabled = false;
@@ -392,7 +402,7 @@
     } catch (e) {
       if (version !== revision) return;
       if (!section) {
-        account.textContent = "Повторить вход";
+        account.textContent = tr("Повторить вход", "Try again");
         account.title = e.message;
         return;
       }
@@ -410,24 +420,24 @@
   }
   if (section) {
     section.innerHTML = `
-      <h2>Комментарии <span class="rc-count"></span></h2>
+      <h2>${tr("Комментарии", "Comments")} <span class="rc-count"></span></h2>
       <form class="rc-composer" method="post">
         <div class="rc-row rc-speaker"></div>
-        <p class="rc-hint rc-cookie-note" hidden>Браузер блокирует cookie. После отправки вы не сможете удалить гостевой комментарий.</p>
+        <p class="rc-hint rc-cookie-note" hidden>${tr("Браузер блокирует cookie. После отправки вы не сможете удалить гостевой комментарий.", "Your browser blocks cookies. You won’t be able to delete a guest comment after posting it.")}</p>
         <div class="rc-row rc-reply" hidden></div>
-        <textarea rows="3" required maxlength="2000" aria-label="Ваш комментарий"
-          aria-describedby="rc-guidance" placeholder="Напишите комментарий…"></textarea>
+        <textarea rows="3" required maxlength="2000" aria-label="${tr("Ваш комментарий", "Your comment")}"
+          aria-describedby="rc-guidance" placeholder="${tr("Напишите комментарий…", "Write a comment…")}"></textarea>
         <div class="rc-row rc-controls">
-          <span id="rc-guidance">Без ссылок и рекламы</span>
+          <span id="rc-guidance">${tr("Без ссылок и рекламы", "No links or ads")}</span>
           <span class="rc-counter"></span>
-          <button type="submit" class="button primary" disabled>Отправить</button>
+          <button type="submit" class="button primary" disabled>${tr("Отправить", "Post comment")}</button>
         </div>
       </form>
       <p class="rc-message" role="status" tabindex="-1"></p>
-      <p class="rc-status" role="status">Загружаем комментарии…</p>
-      <button class="button secondary rc-retry" type="button" hidden>Обновить комментарии</button>
+      <p class="rc-status" role="status">${tr("Загружаем комментарии…", "Loading comments…")}</p>
+      <button class="button secondary rc-retry" type="button" hidden>${tr("Обновить комментарии", "Reload comments")}</button>
       <ul class="rc-list"></ul>
-      <button class="button secondary rc-more" type="button" hidden>Показать ещё</button>
+      <button class="button secondary rc-more" type="button" hidden>${tr("Показать ещё", "Show more")}</button>
     `;
     const find = selector => section.querySelector(selector);
     field = find("textarea");
@@ -458,12 +468,12 @@
       if (writing || !ready || !text) return;
       writing = field.readOnly = true;
       updateForm();
-      notice("Отправляем…");
+      notice(tr("Отправляем…", "Posting…"));
       try {
         await request({ action: "add", article, text, parent: reply?.id, asLogin: user?.login ?? null });
         field.value = "";
         setReply(null);
-        notice("Комментарий опубликован.");
+        notice(tr("Комментарий опубликован.", "Comment posted."));
         await refresh();
         message.focus();
       } catch (e) {

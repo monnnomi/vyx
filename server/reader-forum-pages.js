@@ -1,4 +1,20 @@
 import { esc } from "./editorial-markdown.js";
+import { isEnglish, localPath, tr } from "./editorial-language.js";
+
+const englishBoards = {
+  general: { name: "General", description: "Choosing AI tools, discussing the news and sharing experiences" },
+  gpt: { description: "ChatGPT, Codex and the OpenAI API" },
+  claude: { description: "Claude Code, Cowork and other Anthropic projects" },
+  deepseek: { description: "DeepSeek models, reasoning and coding" },
+  gemini: { description: "Gemini, AI Studio and other Google tools" },
+  local: { name: "Local models", description: "Running models on your own hardware and improving performance" },
+};
+
+// SSR and page metadata use the same labels. Never rewrite a reader’s post.
+export function localizeForum(model) {
+  if (!isEnglish()) return model;
+  return { ...model, boards: model.boards.map(b => ({ ...b, ...englishBoards[b.slug] })) };
+}
 
 const paths = {
   all: "M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v5H3zM14 15h7v5h-7z",
@@ -36,21 +52,23 @@ const artwork = `<svg class="vf-art" viewBox="0 0 380 205" aria-hidden="true" fi
   <g fill="currentColor"><use href="#vf-spark" x="263" y="38"/><use href="#vf-spark" transform="translate(51 136) scale(.7)"/><circle cx="334" cy="61" r="3"/><circle cx="58" cy="72" r="2.5"/></g>
 </svg>`;
 
-const formatter = new Intl.DateTimeFormat("ru-RU", {
+const dateOptions = {
   day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
   timeZone: "Asia/Yekaterinburg",
-});
+};
+const ruDate = new Intl.DateTimeFormat("ru-RU", dateOptions);
+const enDate = new Intl.DateTimeFormat("en-US", dateOptions);
 const plural = new Intl.PluralRules("ru-RU");
-const number = n => Number(n).toLocaleString("ru-RU");
-const replies = n => number(n) + " " + ({ one: "ответ", few: "ответа" }[plural.select(n)] || "ответов");
-const time = value => `<time datetime="${esc(value)}" title="Екатеринбург, UTC+5">${formatter.format(new Date(value))}</time>`;
-const boardPath = slug => slug ? "/forum/" + encodeURIComponent(slug) : "/forum";
-const topicPath = id => "/forum/t/" + Number(id);
+const number = n => Number(n).toLocaleString(tr("ru-RU", "en-US"));
+const replies = n => number(n) + " " + tr({ one: "ответ", few: "ответа" }[plural.select(n)] || "ответов", n === 1 ? "reply" : "replies");
+const time = value => `<time datetime="${esc(value)}" title="${tr("Екатеринбург", "Yekaterinburg")}, UTC+5">${(isEnglish() ? enDate : ruDate).format(new Date(value))}</time>`;
+const boardPath = slug => localPath(slug ? "/forum/" + encodeURIComponent(slug) : "/forum");
+const topicPath = id => localPath("/forum/t/" + Number(id));
 
 function branches({ boards, board }) {
   const total = boards.reduce((sum, item) => sum + item.count, 0);
-  const links = [{ slug: null, name: "Главная", count: total }, ...boards];
-  return `<nav class="vf-boards" aria-label="Ветки форума">${links.map(({ slug, name, count }) =>
+  const links = [{ slug: null, name: tr("Главная", "Home"), count: total }, ...boards];
+  return `<nav class="vf-boards" aria-label="${tr("Ветки форума", "Forum boards")}">${links.map(({ slug, name, count }) =>
     `<a href="${boardPath(slug)}"${slug === board ? ' aria-current="true"' : ""} data-board="${esc(slug || "all")}">${icon(slug || "all")}<span>${esc(name)}</span><span class="vf-num">${number(count)}</span></a>`
   ).join("")}</nav>`;
 }
@@ -59,10 +77,10 @@ function pagination({ page, pages, board, topic }) {
   if (pages <= 1) return "";
   const path = topic ? topicPath(topic.id) : boardPath(board);
   const url = n => path + (n > 1 ? "?page=" + n : "") + (topic ? "#replies" : "#forum-topics");
-  return `<nav class="vf-pages" aria-label="Страницы">
-    ${page > 1 ? `<a href="${url(page - 1)}" rel="prev">← Назад</a>` : "<span></span>"}
-    <span>${number(page)} из ${number(pages)}</span>
-    ${page < pages ? `<a href="${url(page + 1)}" rel="next">Далее →</a>` : ""}
+  return `<nav class="vf-pages" aria-label="${tr("Страницы", "Pages")}">
+    ${page > 1 ? `<a href="${url(page - 1)}" rel="prev">← ${tr("Назад", "Previous")}</a>` : "<span></span>"}
+    <span>${number(page)} ${tr("из", "of")} ${number(pages)}</span>
+    ${page < pages ? `<a href="${url(page + 1)}" rel="next">${tr("Далее", "Next")} →</a>` : ""}
   </nav>`;
 }
 
@@ -70,31 +88,31 @@ function composer({ topic, board, boards }) {
   const options = boards.map(b => `<option value="${esc(b.slug)}"${board === b.slug ? " selected" : ""}>${esc(b.name)}</option>`).join("");
   return `<dialog class="vf-dialog" aria-labelledby="vf-compose-title" data-compose>
     <form method="post">
-      <button type="button" class="vf-close" aria-label="Закрыть" data-close>×</button>
-      <h2 id="vf-compose-title">${topic ? "Ответить в теме" : "Новая тема"}</h2>
-      <p class="vf-small">Вы пишете как <strong data-writer></strong></p>
-      ${topic ? "" : `<label>Ветка<select name="board" required>${options}</select></label>
-        <label>Заголовок<input autofocus name="title" minlength="4" maxlength="140" placeholder="Что хотите обсудить?" required></label>`}
-      <label>${topic ? "Ваш ответ" : "Сообщение"}<textarea name="text" ${topic ? "autofocus" : ""} required maxlength="4000" rows="6" placeholder="${topic ? "Поделитесь опытом или задайте вопрос…" : "Опишите задачу и то, что уже пробовали…"}"></textarea></label>
-      <div class="vf-note"><span>Без ссылок и рекламы</span><span data-length>0 / 4000</span></div>
+      <button type="button" class="vf-close" aria-label="${tr("Закрыть", "Close")}" data-close>×</button>
+      <h2 id="vf-compose-title">${topic ? tr("Ответить в теме", "Reply to this topic") : tr("Новая тема", "New topic")}</h2>
+      <p class="vf-small">${tr("Вы пишете как", "Posting as")} <strong data-writer></strong></p>
+      ${topic ? "" : `<label>${tr("Ветка", "Board")}<select name="board" required>${options}</select></label>
+        <label>${tr("Заголовок", "Title")}<input autofocus name="title" minlength="4" maxlength="140" placeholder="${tr("Что хотите обсудить?", "What would you like to discuss?")}" required></label>`}
+      <label>${topic ? tr("Ваш ответ", "Your reply") : tr("Сообщение", "Message")}<textarea name="text" ${topic ? "autofocus" : ""} required maxlength="4000" rows="6" placeholder="${topic ? tr("Поделитесь опытом или задайте вопрос…", "Share your experience or ask a question…") : tr("Опишите задачу и то, что уже пробовали…", "Describe the task and what you’ve tried…")}"></textarea></label>
+      <div class="vf-note"><span>${tr("Без ссылок и рекламы", "No links or ads")}</span><span data-length>0 / 4000</span></div>
       <p role="alert"></p>
-      <button class="button primary" type="submit">${topic ? "Отправить ответ" : "Опубликовать тему"}</button>
+      <button class="button primary" type="submit">${topic ? tr("Отправить ответ", "Post reply") : tr("Опубликовать тему", "Post topic")}</button>
     </form>
   </dialog>
   <dialog class="vf-dialog vf-confirm" aria-labelledby="vf-confirm-title" data-confirm>
     <form method="post">
       <h2 id="vf-confirm-title"></h2><p data-reason></p><p role="alert"></p>
-      <div class="vf-choices"><button type="button" class="button secondary" autofocus data-close>Отмена</button><button type="submit" class="button primary"></button></div>
+      <div class="vf-choices"><button type="button" class="button secondary" autofocus data-close>${tr("Отмена", "Cancel")}</button><button type="submit" class="button primary"></button></div>
     </form>
   </dialog>`;
 }
 
 function invite(topic) {
-  return `<button type="button" class="button primary vf-start" data-open hidden>${icon(topic ? "reply" : "plus")}${topic ? "Ответить" : "Новая тема"}</button>`;
+  return `<button type="button" class="button primary vf-start" data-open hidden>${icon(topic ? "reply" : "plus")}${topic ? tr("Ответить", "Reply") : tr("Новая тема", "New topic")}</button>`;
 }
-const access = `<p class="vf-access" data-access hidden>Читать можно всем. Чтобы писать, <button type="button" data-sign-in>войдите</button> или <button type="button" data-register>зарегистрируйтесь</button>.</p>
+const access = () => `<p class="vf-access" data-access hidden>${tr("Читать можно всем. Чтобы писать,", "Anyone can read the forum. To post,")} <button type="button" data-sign-in>${tr("войдите", "sign in")}</button> ${tr("или", "or")} <button type="button" data-register>${tr("зарегистрируйтесь", "sign up")}</button>.</p>
   <p role="alert" data-status></p>
-  <noscript>Включите JavaScript для входа и публикации сообщений.</noscript>`;
+  <noscript>${tr("Включите JavaScript для входа и публикации сообщений.", "Enable JavaScript to sign in and post.")}</noscript>`;
 
 function topicList(model) {
   const names = new Map(model.boards.map(b => [b.slug, b.name]));
@@ -103,14 +121,16 @@ function topicList(model) {
        <div class="vf-meta"><span class="vf-tag">${esc(names.get(item.board))}</span><span>${esc(item.author)}</span>${time(item.createdAt)}</div>
        <h3>${esc(item.title)}</h3>
        <p>${esc(item.text.slice(0, 320))}</p>
-       <div class="vf-latest"><span>${icon("general")}${replies(item.replyCount)}</span>${item.replyCount ? `<span>Последний ответ · ${esc(item.lastAuthor)} ${time(item.updatedAt)}</span>` : ""}</div>
+       <div class="vf-latest"><span>${icon("general")}${replies(item.replyCount)}</span>${item.replyCount ? `<span>${tr("Последний ответ", "Latest reply")} · ${esc(item.lastAuthor)} ${time(item.updatedAt)}</span>` : ""}</div>
     </a></li>`
   ).join("");
   return `<section class="vf-panel" id="forum-topics">
-    <div class="vf-toolbar"><h2>Актуальные темы <span>${number(model.total)}</span></h2>${invite(false)}</div>
-    ${access}
+    <div class="vf-toolbar"><h2>${tr("Актуальные темы", "Active topics")} <span>${number(model.total)}</span></h2>${invite(false)}</div>
+    ${access()}
     ${rows ? `<ul class="vf-topics">${rows}</ul>` :
-      `<div class="vf-empty">${icon("general")}<h3>Здесь пока нет тем</h3><p>${model.board ? "Задайте первый вопрос в этой ветке или поделитесь тем, что у вас получилось." : "Выберите ветку и начните обсуждение. В новой теме можно задать вопрос или показать свой способ решения задачи."}</p></div>`}
+      `<div class="vf-empty">${icon("general")}<h3>${tr("Здесь пока нет тем", "No topics yet")}</h3><p>${model.board
+        ? tr("Задайте первый вопрос в этой ветке или поделитесь тем, что у вас получилось.", "Ask the first question on this board or share what worked for you.")
+        : tr("Выберите ветку и начните обсуждение. В новой теме можно задать вопрос или показать свой способ решения задачи.", "Choose a board and start a discussion. Ask a question or show how you solved a problem.")}</p></div>`}
     ${pagination(model)}
   </section>`;
 }
@@ -127,12 +147,12 @@ function post(item) {
 function discussion(model, branch) {
   const { topic, total } = model;
   return `<div class="vf-panel">
-    <nav class="vf-crumbs" aria-label="Хлебные крошки"><a href="/forum">Форум</a> / <a href="${boardPath(branch.slug)}">${esc(branch.name)}</a></nav>
+    <nav class="vf-crumbs" aria-label="${tr("Хлебные крошки", "Breadcrumbs")}"><a href="${boardPath()}">${tr("Форум", "Forum")}</a> / <a href="${boardPath(branch.slug)}">${esc(branch.name)}</a></nav>
     <h1>${esc(topic.title)}</h1>
     ${post(topic)}
-    <div class="vf-toolbar" id="replies"><h2>Ответы <span>${number(total)}</span></h2>${invite(true)}</div>
-    ${access}
-    ${total ? model.replies.map(r => post(r)).join("") : '<p class="vf-no-replies">Пока нет ответов. Вы можете ответить первым.</p>'}
+    <div class="vf-toolbar" id="replies"><h2>${tr("Ответы", "Replies")} <span>${number(total)}</span></h2>${invite(true)}</div>
+    ${access()}
+    ${total ? model.replies.map(r => post(r)).join("") : `<p class="vf-no-replies">${tr("Пока нет ответов. Вы можете ответить первым.", "No replies yet. Be the first to respond.")}</p>`}
     ${pagination(model)}
     ${total ? invite(true) : ""}
   </div>`;
@@ -141,9 +161,9 @@ function discussion(model, branch) {
 export function forumPage(model) {
   const branch = model.boards.find(b => b.slug === model.board);
   const intro = model.topic ? "" : `<header class="vf-hero">
-    <div>${branch ? '<a href="/forum" class="vf-home">← Главная форума</a>' : '<p class="eyebrow">Сообщество</p>'}
-      <h1>${branch ? esc(branch.name) : "Форум VYX"}</h1>
-      <p>${branch ? esc(branch.description) : "Обсуждаем нейросети, сравниваем модели и делимся решениями для реальных задач."}</p>
+    <div>${branch ? `<a href="${boardPath()}" class="vf-home">← ${tr("Главная форума", "Forum home")}</a>` : `<p class="eyebrow">${tr("Сообщество", "Community")}</p>`}
+      <h1>${branch ? esc(branch.name) : tr("Форум VYX", "VYX Forum")}</h1>
+      <p>${branch ? esc(branch.description) : tr("Обсуждаем нейросети, сравниваем модели и делимся решениями для реальных задач.", "Discuss AI, compare models and share solutions to real problems.")}</p>
     </div>${artwork}
   </header>`;
   return `<div class="page-container vf" data-forum data-topic="${esc(model.topic?.id)}">

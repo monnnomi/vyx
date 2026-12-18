@@ -355,8 +355,9 @@
     const url = ev.activation?.entry?.url;
     if (!ev.viewTransition || !url) return;
     const dest = new URL(url).pathname;
-    const isFeed = (path) => path === "/" || path === "/news";
-    const isStory = (path) => /^\/news\/[a-z0-9-]+$/.test(path);
+    const prefix = document.documentElement.lang === "en" ? "/en" : "";
+    const isFeed = (path) => path === prefix + "/" || path === prefix + "/news";
+    const isStory = (path) => path.startsWith(prefix) && /^\/news\/[a-z0-9-]+$/.test(path.slice(prefix.length));
     const from = location.pathname;
     const opening =
       isFeed(from) && isStory(dest) && document.querySelector('.news-image[href="' + dest + '"]');

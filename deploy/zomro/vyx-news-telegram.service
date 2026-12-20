@@ -1,0 +1,22 @@
+[Unit]
+Description=Notify the VYX owner about newly published news
+After=network-online.target vyx.service
+Wants=network-online.target
+ConditionPathExists=/etc/vyx/news-telegram.json
+
+[Service]
+Type=oneshot
+User=vyx
+Group=vyx
+WorkingDirectory=/opt/vyx/current
+EnvironmentFile=/etc/vyx/vyx.env
+LoadCredential=telegram.json:/etc/vyx/news-telegram.json
+StateDirectory=vyx-news-telegram
+StateDirectoryMode=0700
+ExecStart=/usr/local/bin/node scripts/news-telegram.mjs
+TimeoutStartSec=50
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077

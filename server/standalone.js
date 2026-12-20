@@ -40,7 +40,17 @@ export function createStandaloneServer({handlers=routes,publicDirectory=root,edi
   for(const h of security)res.setHeader(h.key,h.value);
   try{
    const url=new URL(req.url,'http://localhost'),path=url.pathname;
-   if(path==='/healthz'){res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');return res.end('{"ok":true}');}
+   if(path==='/healthz'){
+    res.setHeader('Content-Type','application/json');
+    res.setHeader('Cache-Control','no-store');
+    if(url.searchParams.get('component')==='news-telegram'){
+     const lastRun=await stat('/var/lib/vyx-news-telegram/ready').catch(()=>null);
+     const ok=Boolean(lastRun&&Date.now()-lastRun.mtimeMs<180000);
+     res.statusCode=ok?200:503;
+     return res.end(JSON.stringify({ok,component:'news-telegram'}));
+    }
+    return res.end('{"ok":true}');
+   }
    // Retirement precedes both APIs and static files, including encoded old URLs.
    if(editorial&&serveRetiredCommunity(req,res))return;
    if(editorial&&await editorial(req,res))return;

@@ -37,6 +37,7 @@ for attempt in 1 2 3 4 5 6 7 8 9 10; do
     [ "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:4173/topics)" = 410 ] &&
     [ "$(curl -sS -o /dev/null -w '%{http_code}' 'http://127.0.0.1:4173/api/vyx?action=topics')" = 410 ]; then
   if sh scripts/retire-community.sh && sh scripts/install-runtime-checks.sh; then
+   sh scripts/install-news-telegram.sh || echo 'VYX Telegram notifications require configuration' >&2
    echo 'VYX AI release is healthy; community routes and workers are retired'; exit 0
   fi
  fi
